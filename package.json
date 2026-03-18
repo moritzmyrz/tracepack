@@ -1,0 +1,71 @@
+{
+  "name": "tracepack",
+  "version": "0.1.0",
+  "description": "Investigate npm dependency graphs with reverse tracing, duplicate surfacing, and CI-friendly output.",
+  "keywords": [
+    "dependency-graph",
+    "npm",
+    "node",
+    "typescript",
+    "reverse-dependencies",
+    "duplicate-dependencies",
+    "workspaces",
+    "graphviz",
+    "cli",
+    "dependency-analysis"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "sideEffects": false,
+  "bin": {
+    "tracepack": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "SECURITY.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moritzmyrz/tracepack.git"
+  },
+  "bugs": {
+    "url": "https://github.com/moritzmyrz/tracepack/issues"
+  },
+  "homepage": "https://github.com/moritzmyrz/tracepack#readme",
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "pack:check": "publint && npm pack --dry-run",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm run test && npm run build && npm run pack:check"
+  },
+  "dependencies": {
+    "@npmcli/arborist": "^9.1.4",
+    "tinyglobby": "^0.2.15"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@vitest/coverage-v8": "^2.1.8",
+    "publint": "^0.2.12",
+    "tsup": "^8.3.6",
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8"
+  }
+}
