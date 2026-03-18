@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { DependencyType, TracepackGraph } from "../core/types.js";
 import { TracepackError } from "../utils/errors.js";
 import { readJsonFile } from "../utils/json.js";
 import {
@@ -6,16 +7,15 @@ import {
   inferPackageNameFromLocation,
   joinNodeModulesPath,
   locationToId,
-  normalizeLocation
+  normalizeLocation,
 } from "../utils/path.js";
-import type { DependencyType, TracepackGraph } from "../core/types.js";
 import {
+  type MutableGraphShape,
+  type PackageJsonLike,
   createEmptyGraph,
   finalizeResolvedGraph,
   inferNodeKind,
   inferNodeName,
-  type MutableGraphShape,
-  type PackageJsonLike
 } from "./shared.js";
 
 interface LockfilePackageEntry extends PackageJsonLike {
@@ -32,7 +32,7 @@ const dependencyKeys: Array<[DependencyType, keyof LockfilePackageEntry]> = [
   ["prod", "dependencies"],
   ["dev", "devDependencies"],
   ["peer", "peerDependencies"],
-  ["optional", "optionalDependencies"]
+  ["optional", "optionalDependencies"],
 ];
 
 export async function resolveLockfileGraph(cwd: string): Promise<TracepackGraph> {
@@ -77,7 +77,7 @@ export async function resolveLockfileGraph(cwd: string): Promise<TracepackGraph>
       private: entry.private ?? false,
       source: "lockfile",
       specifier: null,
-      version: entry.version ?? null
+      version: entry.version ?? null,
     });
 
     if (kind === "root" || kind === "workspace") {
@@ -108,10 +108,17 @@ function addEdgesForLockfileEntry(
     }
   }
 
-  for (const dependencyName of [...allDependencyNames].sort((left, right) => left.localeCompare(right))) {
+  for (const dependencyName of [...allDependencyNames].sort((left, right) =>
+    left.localeCompare(right)
+  )) {
     const dependencyType = resolveDependencyType(entry, dependencyName);
     const specifier = resolveSpecifier(entry, dependencyName);
-    const targetLocation = resolveDependencyLocation(location, dependencyName, packageEntries, linkTargets);
+    const targetLocation = resolveDependencyLocation(
+      location,
+      dependencyName,
+      packageEntries,
+      linkTargets
+    );
 
     if (!targetLocation) {
       graph.warnings.push(
@@ -124,12 +131,15 @@ function addEdgesForLockfileEntry(
       from: fromId,
       specifier,
       to: locationToId(targetLocation),
-      type: dependencyType
+      type: dependencyType,
     });
   }
 }
 
-function resolveDependencyType(entry: LockfilePackageEntry, dependencyName: string): DependencyType {
+function resolveDependencyType(
+  entry: LockfilePackageEntry,
+  dependencyName: string
+): DependencyType {
   if (entry.optionalDependencies?.[dependencyName] !== undefined) {
     return "optional";
   }
@@ -181,7 +191,6 @@ function resolveDependencyLocation(
   return null;
 }
 
-function resolveLinkTarget(location: string, linkTargets: Map<string, string>): string {
 function resolveLinkTarget(
   location: string,
   packageEntries: Map<string, LockfilePackageEntry>,
@@ -197,7 +206,7 @@ function resolveLinkTarget(
     const candidates = [
       cleanedTarget,
       normalizeLocation(path.posix.join(dirnameLocation(currentLocation), cleanedTarget)),
-      normalizeLocation(path.posix.join(currentLocation, cleanedTarget))
+      normalizeLocation(path.posix.join(currentLocation, cleanedTarget)),
     ];
 
     currentLocation =

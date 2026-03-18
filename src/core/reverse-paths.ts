@@ -1,6 +1,6 @@
+import { compareStrings } from "../utils/sort.js";
 import { buildIncomingEdgeMap, buildNodeMap } from "./graph-utils.js";
 import type { FindReversePathsOptions, ReversePath, TracepackGraph } from "./types.js";
-import { compareStrings } from "../utils/sort.js";
 
 export function findReversePaths(
   graph: Pick<TracepackGraph, "edges" | "nodes" | "roots">,
@@ -25,7 +25,7 @@ export function findReversePaths(
       results.push({
         matchId: match.id,
         nodeIds: [match.id],
-        packageName
+        packageName,
       });
       continue;
     }
@@ -92,7 +92,7 @@ export function findReversePaths(
       results.push({
         matchId: match.id,
         nodeIds,
-        packageName
+        packageName,
       });
     }
   }

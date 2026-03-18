@@ -1,5 +1,5 @@
-import { createGraphView } from "../core/view.js";
 import type { RenderOptions, TracepackGraph } from "../core/types.js";
+import { createGraphView } from "../core/view.js";
 
 export function toJson(graph: TracepackGraph, options: RenderOptions = {}): string {
   const view = createGraphView(graph, options);
@@ -14,7 +14,7 @@ export function toJson(graph: TracepackGraph, options: RenderOptions = {}): stri
       reverse: view.meta.reverse,
       source: view.meta.source,
       truncatedReversePaths: view.meta.truncatedReversePaths,
-      warnings: [...view.meta.warnings]
+      warnings: [...view.meta.warnings],
     },
     roots: [...view.roots],
     nodes: view.nodes.map((node) => ({
@@ -25,14 +25,14 @@ export function toJson(graph: TracepackGraph, options: RenderOptions = {}): stri
       private: node.private,
       source: node.source,
       specifier: node.specifier,
-      version: node.version
+      version: node.version,
     })),
     edges: view.edges.map((edge) => ({
       from: edge.from,
       specifier: edge.specifier,
       to: edge.to,
-      type: edge.type
-    }))
+      type: edge.type,
+    })),
   };
 
   return JSON.stringify(payload, null, 2);

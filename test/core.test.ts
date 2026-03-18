@@ -1,0 +1,178 @@
+import { describe, expect, it } from "vitest";
+import type { TracepackGraph } from "../src/core/types.js";
+import { findDuplicates, findReversePaths, toJson } from "../src/index.js";
+
+function createSyntheticGraph(): TracepackGraph {
+  return {
+    edges: [
+      { from: ".", specifier: "^1.0.0", to: "node_modules/alpha", type: "prod" },
+      { from: ".", specifier: "^1.0.0", to: "node_modules/beta", type: "prod" },
+      {
+        from: "node_modules/alpha",
+        specifier: "^1.0.0",
+        to: "node_modules/alpha/node_modules/shared",
+        type: "prod",
+      },
+      {
+        from: "node_modules/beta",
+        specifier: "^2.0.0",
+        to: "node_modules/beta/node_modules/shared",
+        type: "prod",
+      },
+    ],
+    meta: {
+      cwd: "/tmp/tracepack",
+      cycleNodeIds: [],
+      cycles: [],
+      source: "lockfile",
+      warnings: [],
+    },
+    nodes: [
+      {
+        id: ".",
+        kind: "root",
+        location: "",
+        name: "demo-app",
+        private: true,
+        source: "lockfile",
+        specifier: null,
+        version: "1.0.0",
+      },
+      {
+        id: "node_modules/alpha",
+        kind: "package",
+        location: "node_modules/alpha",
+        name: "alpha",
+        private: false,
+        source: "lockfile",
+        specifier: null,
+        version: "1.0.0",
+      },
+      {
+        id: "node_modules/beta",
+        kind: "package",
+        location: "node_modules/beta",
+        name: "beta",
+        private: false,
+        source: "lockfile",
+        specifier: null,
+        version: "1.0.0",
+      },
+      {
+        id: "node_modules/alpha/node_modules/shared",
+        kind: "package",
+        location: "node_modules/alpha/node_modules/shared",
+        name: "shared",
+        private: false,
+        source: "lockfile",
+        specifier: null,
+        version: "1.0.0",
+      },
+      {
+        id: "node_modules/beta/node_modules/shared",
+        kind: "package",
+        location: "node_modules/beta/node_modules/shared",
+        name: "shared",
+        private: false,
+        source: "lockfile",
+        specifier: null,
+        version: "2.0.0",
+      },
+    ],
+    roots: ["."],
+  };
+}
+
+describe("core investigation helpers", () => {
+  it("groups duplicate versions by package name", () => {
+    const duplicates = findDuplicates(createSyntheticGraph());
+
+    expect(duplicates).toEqual([
+      {
+        name: "shared",
+        versions: [
+          {
+            nodeIds: ["node_modules/alpha/node_modules/shared"],
+            version: "1.0.0",
+          },
+          {
+            nodeIds: ["node_modules/beta/node_modules/shared"],
+            version: "2.0.0",
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("returns shortest reverse paths from roots to matching packages", () => {
+    const paths = findReversePaths(createSyntheticGraph(), "shared");
+
+    expect(paths).toEqual([
+      {
+        matchId: "node_modules/alpha/node_modules/shared",
+        nodeIds: [".", "node_modules/alpha", "node_modules/alpha/node_modules/shared"],
+        packageName: "shared",
+      },
+      {
+        matchId: "node_modules/beta/node_modules/shared",
+        nodeIds: [".", "node_modules/beta", "node_modules/beta/node_modules/shared"],
+        packageName: "shared",
+      },
+    ]);
+  });
+
+  it("marks cycle metadata in rendered JSON views", () => {
+    const graph: TracepackGraph = {
+      edges: [
+        { from: ".", specifier: "^1.0.0", to: "node_modules/a", type: "prod" },
+        { from: "node_modules/a", specifier: "^1.0.0", to: "node_modules/b", type: "prod" },
+        { from: "node_modules/b", specifier: "^1.0.0", to: "node_modules/a", type: "prod" },
+      ],
+      meta: {
+        cwd: "/tmp/tracepack",
+        cycleNodeIds: [],
+        cycles: [],
+        source: "lockfile",
+        warnings: [],
+      },
+      nodes: [
+        {
+          id: ".",
+          kind: "root",
+          location: "",
+          name: "cycle-app",
+          private: false,
+          source: "lockfile",
+          specifier: null,
+          version: "1.0.0",
+        },
+        {
+          id: "node_modules/a",
+          kind: "package",
+          location: "node_modules/a",
+          name: "a",
+          private: false,
+          source: "lockfile",
+          specifier: null,
+          version: "1.0.0",
+        },
+        {
+          id: "node_modules/b",
+          kind: "package",
+          location: "node_modules/b",
+          name: "b",
+          private: false,
+          source: "lockfile",
+          specifier: null,
+          version: "1.0.0",
+        },
+      ],
+      roots: ["."],
+    };
+
+    const payload = JSON.parse(toJson(graph));
+
+    expect(payload.meta.cycleNodeIds).toEqual(["node_modules/a", "node_modules/b"]);
+    expect(payload.meta.cycles).toEqual([["node_modules/a", "node_modules/b"]]);
+  });
+});

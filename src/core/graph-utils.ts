@@ -1,5 +1,5 @@
-import type { TracepackEdge, TracepackGraph, TracepackNode } from "./types.js";
 import { compareStrings, uniqueSorted } from "../utils/sort.js";
+import type { TracepackEdge, TracepackGraph, TracepackNode } from "./types.js";
 
 export interface GraphLike {
   edges: TracepackEdge[];
@@ -11,7 +11,9 @@ export function buildNodeMap(graph: Pick<GraphLike, "nodes">): Map<string, Trace
   return new Map(graph.nodes.map((node) => [node.id, node]));
 }
 
-export function buildOutgoingEdgeMap(graph: Pick<GraphLike, "edges">): Map<string, TracepackEdge[]> {
+export function buildOutgoingEdgeMap(
+  graph: Pick<GraphLike, "edges">
+): Map<string, TracepackEdge[]> {
   const outgoing = new Map<string, TracepackEdge[]>();
 
   for (const edge of graph.edges) {
@@ -31,7 +33,9 @@ export function buildOutgoingEdgeMap(graph: Pick<GraphLike, "edges">): Map<strin
   return outgoing;
 }
 
-export function buildIncomingEdgeMap(graph: Pick<GraphLike, "edges">): Map<string, TracepackEdge[]> {
+export function buildIncomingEdgeMap(
+  graph: Pick<GraphLike, "edges">
+): Map<string, TracepackEdge[]> {
   const incoming = new Map<string, TracepackEdge[]>();
 
   for (const edge of graph.edges) {
@@ -74,9 +78,9 @@ export function sortGraph(graph: TracepackGraph): TracepackGraph {
       cycles: [...graph.meta.cycles]
         .map((cycle) => uniqueSorted(cycle))
         .sort((left, right) => compareStrings(left.join(">"), right.join(">"))),
-      warnings: [...graph.meta.warnings]
+      warnings: [...graph.meta.warnings],
     },
     nodes: [...graph.nodes].sort(compareNodes),
-    roots: uniqueSorted(graph.roots)
+    roots: uniqueSorted(graph.roots),
   };
 }

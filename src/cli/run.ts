@@ -8,8 +8,8 @@ import { toDot } from "../renderers/dot.js";
 import { toJson } from "../renderers/json.js";
 import { TracepackError } from "../utils/errors.js";
 import { compareStrings, uniqueSorted } from "../utils/sort.js";
-import { formatHelp } from "./help.js";
 import { TRACEPACK_VERSION } from "../version.js";
+import { formatHelp } from "./help.js";
 
 export interface CliRuntime {
   cwd: () => string;
@@ -22,7 +22,7 @@ export async function runCli(
   runtime: CliRuntime = {
     cwd: () => process.cwd(),
     stderr: (output) => process.stderr.write(output),
-    stdout: (output) => process.stdout.write(output)
+    stdout: (output) => process.stdout.write(output),
   }
 ): Promise<number> {
   try {
@@ -41,7 +41,7 @@ export async function runCli(
     const cwd = path.resolve(options.cwd ?? runtime.cwd());
     const graph = await buildGraph({
       cwd,
-      source: options.source
+      source: options.source,
     });
     const duplicates = findDuplicates(graph);
 
@@ -76,7 +76,7 @@ export async function runCli(
       focus: options.focus,
       maxDepth: options.maxDepth,
       omit: options.omit,
-      reverse: options.reverse
+      reverse: options.reverse,
     };
 
     const output = options.dot
@@ -96,15 +96,15 @@ export async function runCli(
 
 interface ParsedCliOptions {
   checkDuplicates: boolean;
-  cwd?: string;
+  cwd?: string | undefined;
   dot: boolean;
   duplicates: boolean;
-  focus?: string;
+  focus?: string | undefined;
   help: boolean;
   json: boolean;
-  maxDepth?: number;
+  maxDepth?: number | undefined;
   omit: DependencyType[];
-  reverse?: string;
+  reverse?: string | undefined;
   source: TracepackSource;
   version: boolean;
 }
@@ -115,46 +115,46 @@ function parseCliArguments(argv: string[]): ParsedCliOptions {
     args: argv,
     options: {
       "check-duplicates": {
-        type: "boolean"
+        type: "boolean",
       },
       cwd: {
-        type: "string"
+        type: "string",
       },
       dot: {
-        type: "boolean"
+        type: "boolean",
       },
       duplicates: {
-        type: "boolean"
+        type: "boolean",
       },
       focus: {
-        type: "string"
+        type: "string",
       },
       help: {
         short: "h",
-        type: "boolean"
+        type: "boolean",
       },
       json: {
-        type: "boolean"
+        type: "boolean",
       },
       "max-depth": {
-        type: "string"
+        type: "string",
       },
       omit: {
         multiple: true,
-        type: "string"
+        type: "string",
       },
       reverse: {
-        type: "string"
+        type: "string",
       },
       source: {
-        type: "string"
+        type: "string",
       },
       version: {
         short: "v",
-        type: "boolean"
-      }
+        type: "boolean",
+      },
     },
-    strict: true
+    strict: true,
   });
 
   if (values.json && values.dot) {
@@ -179,7 +179,7 @@ function parseCliArguments(argv: string[]): ParsedCliOptions {
     omit: parseOmit(values.omit ?? []),
     reverse: values.reverse,
     source,
-    version: values.version ?? false
+    version: values.version ?? false,
   };
 }
 
@@ -188,7 +188,12 @@ function parseSource(source: string | undefined): TracepackSource {
     return "auto";
   }
 
-  if (source === "auto" || source === "installed" || source === "lockfile" || source === "manifest") {
+  if (
+    source === "auto" ||
+    source === "installed" ||
+    source === "lockfile" ||
+    source === "manifest"
+  ) {
     return source;
   }
 
@@ -243,7 +248,9 @@ function formatDuplicateReport(duplicates: ReturnType<typeof findDuplicates>): s
 
   const lines = ["Duplicate versions"];
 
-  for (const duplicate of [...duplicates].sort((left, right) => compareStrings(left.name, right.name))) {
+  for (const duplicate of [...duplicates].sort((left, right) =>
+    compareStrings(left.name, right.name)
+  )) {
     const versions = duplicate.versions
       .map((version) => `${version.version} (${version.nodeIds.length})`)
       .join(", ");

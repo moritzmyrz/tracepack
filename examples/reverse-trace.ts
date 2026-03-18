@@ -2,7 +2,7 @@ import { buildGraph, findReversePaths } from "tracepack";
 
 const graph = await buildGraph({
   cwd: process.cwd(),
-  source: "lockfile"
+  source: "lockfile",
 });
 
 const paths = findReversePaths(graph, "esbuild");

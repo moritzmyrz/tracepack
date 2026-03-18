@@ -1,23 +1,23 @@
+import type { DependencyType, TracepackGraph } from "../core/types.js";
+import { locationToId, normalizeLocation } from "../utils/path.js";
 import type { MutableGraphShape, ProjectPackage } from "./shared.js";
 import {
   createEmptyGraph,
   createProjectNode,
   discoverProjectPackages,
-  finalizeResolvedGraph
+  finalizeResolvedGraph,
 } from "./shared.js";
-import { locationToId, normalizeLocation } from "../utils/path.js";
-import type { DependencyType, TracepackGraph } from "../core/types.js";
 
 const dependencyKeys: Array<[DependencyType, keyof ProjectPackage["manifest"]]> = [
   ["prod", "dependencies"],
   ["dev", "devDependencies"],
   ["peer", "peerDependencies"],
-  ["optional", "optionalDependencies"]
+  ["optional", "optionalDependencies"],
 ];
 
 export async function resolveManifestGraph(cwd: string): Promise<TracepackGraph> {
   const projectPackages = await discoverProjectPackages(cwd, {
-    requireRootManifest: true
+    requireRootManifest: true,
   });
   const graph = createEmptyGraph();
   const workspaceByName = new Map(
@@ -59,7 +59,7 @@ function addManifestEdges(
           from: fromId,
           specifier,
           to: locationToId(workspaceDependency.location),
-          type: dependencyType
+          type: dependencyType,
         });
         continue;
       }
@@ -77,7 +77,7 @@ function addManifestEdges(
         from: fromId,
         specifier,
         to: declaredNodeId,
-        type: dependencyType
+        type: dependencyType,
       });
     }
   }
@@ -107,7 +107,7 @@ function getDeclaredNodeId(
     private: false,
     source: "manifest",
     specifier,
-    version: null
+    version: null,
   });
 
   return nodeId;

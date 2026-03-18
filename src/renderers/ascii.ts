@@ -1,13 +1,18 @@
-import { buildNodeMap, buildOutgoingEdgeMap } from "../core/graph-utils.js";
 import { findDuplicates } from "../core/duplicates.js";
+import { buildNodeMap, buildOutgoingEdgeMap } from "../core/graph-utils.js";
+import type {
+  RenderOptions,
+  TracepackGraph,
+  TracepackGraphView,
+  TracepackNode,
+} from "../core/types.js";
 import { createGraphView } from "../core/view.js";
-import type { RenderOptions, TracepackGraph, TracepackGraphView, TracepackNode } from "../core/types.js";
 import { compareStrings } from "../utils/sort.js";
 
 export function toAscii(graph: TracepackGraph, options: RenderOptions = {}): string {
   const view = createGraphView(graph, {
     ...options,
-    reversePathLimit: options.reversePathLimit ?? 40
+    reversePathLimit: options.reversePathLimit ?? 40,
   });
   const lines: string[] = [];
   const nodeMap = buildNodeMap(view);
@@ -33,7 +38,7 @@ export function toAscii(graph: TracepackGraph, options: RenderOptions = {}): str
         nodeId: rootId,
         nodeMap,
         outgoing,
-        parentPath: new Set<string>()
+        parentPath: new Set<string>(),
       });
     });
   }
@@ -105,7 +110,8 @@ function renderTree(options: RenderTreeOptions): void {
     `${options.depthPrefix}${connector}${formatNodeLabel(node, options.duplicateNames)}`
   );
 
-  const nextPrefix = options.depthPrefix + (options.depthPrefix ? (options.isLast ? "   " : "│  ") : "");
+  const nextPrefix =
+    options.depthPrefix + (options.depthPrefix ? (options.isLast ? "   " : "│  ") : "");
   const nextPath = new Set(options.parentPath);
   nextPath.add(node.id);
   options.expanded.add(node.id);
@@ -150,7 +156,7 @@ function renderTree(options: RenderTreeOptions): void {
       nodeId: child.id,
       nodeMap: options.nodeMap,
       outgoing: options.outgoing,
-      parentPath: nextPath
+      parentPath: nextPath,
     });
   });
 }

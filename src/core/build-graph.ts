@@ -1,8 +1,8 @@
 import path from "node:path";
+import { resolveGraphFromSource } from "../resolvers/index.js";
 import { detectCycles } from "./cycles.js";
 import { sortGraph } from "./graph-utils.js";
 import type { BuildGraphOptions, TracepackGraph } from "./types.js";
-import { resolveGraphFromSource } from "../resolvers/index.js";
 
 export async function buildGraph(options: BuildGraphOptions = {}): Promise<TracepackGraph> {
   const cwd = path.resolve(options.cwd ?? process.cwd());
@@ -14,7 +14,7 @@ export async function buildGraph(options: BuildGraphOptions = {}): Promise<Trace
     meta: {
       ...graph.meta,
       cycleNodeIds: cycleAnalysis.cycleNodeIds,
-      cycles: cycleAnalysis.cycles
-    }
+      cycles: cycleAnalysis.cycles,
+    },
   });
 }

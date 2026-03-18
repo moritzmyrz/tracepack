@@ -9,7 +9,7 @@ import type {
   TracepackEdge,
   TracepackGraph,
   TracepackGraphView,
-  TracepackNode
+  TracepackNode,
 } from "./types.js";
 
 interface GraphSubset {
@@ -18,7 +18,10 @@ interface GraphSubset {
   roots: string[];
 }
 
-export function createGraphView(graph: TracepackGraph, options: RenderOptions = {}): TracepackGraphView {
+export function createGraphView(
+  graph: TracepackGraph,
+  options: RenderOptions = {}
+): TracepackGraphView {
   if (options.focus && options.reverse) {
     throw new TracepackError(
       "TRACEPACK_USAGE",
@@ -51,7 +54,7 @@ export function createGraphView(graph: TracepackGraph, options: RenderOptions = 
     if (shownPaths.length < allPaths.length) {
       truncatedReversePaths = {
         shown: shownPaths.length,
-        total: allPaths.length
+        total: allPaths.length,
       };
     }
 
@@ -68,10 +71,10 @@ export function createGraphView(graph: TracepackGraph, options: RenderOptions = 
     meta: {
       ...graph.meta,
       cycleNodeIds: cycleAnalysis.cycleNodeIds,
-      cycles: cycleAnalysis.cycles
+      cycles: cycleAnalysis.cycles,
     },
     nodes: subset.nodes,
-    roots: subset.roots
+    roots: subset.roots,
   });
 
   return {
@@ -81,10 +84,10 @@ export function createGraphView(graph: TracepackGraph, options: RenderOptions = 
       focus: options.focus,
       omittedTypes,
       reverse: options.reverse,
-      truncatedReversePaths
+      truncatedReversePaths,
     },
     nodes: sortedGraph.nodes,
-    roots: sortedGraph.roots
+    roots: sortedGraph.roots,
   };
 }
 
@@ -93,18 +96,14 @@ function applyOmit(graph: TracepackGraph, omittedTypes: string[]): GraphSubset {
   const reachableIds = collectReachableNodeIds(graph.nodes, filteredEdges, graph.roots);
 
   return {
-    edges: filteredEdges.filter(
-      (edge) => reachableIds.has(edge.from) && reachableIds.has(edge.to)
-    ),
+    edges: filteredEdges.filter((edge) => reachableIds.has(edge.from) && reachableIds.has(edge.to)),
     nodes: graph.nodes.filter((node) => reachableIds.has(node.id)),
-    roots: graph.roots.filter((rootId) => reachableIds.has(rootId))
+    roots: graph.roots.filter((rootId) => reachableIds.has(rootId)),
   };
 }
 
 function createFocusedSubset(graph: GraphSubset, packageName: string): GraphSubset {
-  const matches = graph.nodes
-    .filter((node) => node.name === packageName)
-    .map((node) => node.id);
+  const matches = graph.nodes.filter((node) => node.name === packageName).map((node) => node.id);
 
   if (matches.length === 0) {
     throw new TracepackError(
@@ -118,7 +117,7 @@ function createFocusedSubset(graph: GraphSubset, packageName: string): GraphSubs
   return {
     edges: graph.edges.filter((edge) => reachableIds.has(edge.from) && reachableIds.has(edge.to)),
     nodes: graph.nodes.filter((node) => reachableIds.has(node.id)),
-    roots: matches
+    roots: matches,
   };
 }
 
@@ -152,7 +151,7 @@ function createReverseSubset(
   return {
     edges: graph.edges.filter((edge) => edgeIds.has(`${edge.from}>${edge.to}`)),
     nodes: graph.nodes.filter((node) => nodeIds.has(node.id)),
-    roots: [...roots]
+    roots: [...roots],
   };
 }
 
@@ -189,7 +188,7 @@ function applyMaxDepth(graph: GraphSubset, maxDepth: number): GraphSubset {
       depths.set(edge.to, nextDepth);
       queue.push({
         depth: nextDepth,
-        nodeId: edge.to
+        nodeId: edge.to,
       });
     }
   }
@@ -201,7 +200,7 @@ function applyMaxDepth(graph: GraphSubset, maxDepth: number): GraphSubset {
   return {
     edges: graph.edges.filter((edge) => keptNodeIds.has(edge.from) && keptNodeIds.has(edge.to)),
     nodes: graph.nodes.filter((node) => keptNodeIds.has(node.id)),
-    roots: graph.roots.filter((rootId) => keptNodeIds.has(rootId))
+    roots: graph.roots.filter((rootId) => keptNodeIds.has(rootId)),
   };
 }
 
@@ -212,11 +211,9 @@ function collectReachableNodeIds(
 ): Set<string> {
   const outgoing = buildOutgoingEdgeMap({
     edges,
-    nodes,
-    roots: startIds
   });
   const nodeMap = buildNodeMap({
-    nodes
+    nodes,
   });
   const reachable = new Set<string>();
   const queue = [...startIds];

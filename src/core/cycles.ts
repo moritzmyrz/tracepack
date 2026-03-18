@@ -1,6 +1,6 @@
+import { uniqueSorted } from "../utils/sort.js";
 import { buildOutgoingEdgeMap } from "./graph-utils.js";
 import type { TracepackGraph } from "./types.js";
-import { uniqueSorted } from "../utils/sort.js";
 
 export interface CycleAnalysis {
   cycleNodeIds: string[];
@@ -28,9 +28,21 @@ export function detectCycles(graph: Pick<TracepackGraph, "edges" | "nodes">): Cy
       const nextId = edge.to;
       if (!indexes.has(nextId)) {
         strongConnect(nextId);
-        lowLinks.set(nodeId, Math.min(lowLinks.get(nodeId) ?? Number.MAX_SAFE_INTEGER, lowLinks.get(nextId) ?? Number.MAX_SAFE_INTEGER));
+        lowLinks.set(
+          nodeId,
+          Math.min(
+            lowLinks.get(nodeId) ?? Number.MAX_SAFE_INTEGER,
+            lowLinks.get(nextId) ?? Number.MAX_SAFE_INTEGER
+          )
+        );
       } else if (onStack.has(nextId)) {
-        lowLinks.set(nodeId, Math.min(lowLinks.get(nodeId) ?? Number.MAX_SAFE_INTEGER, indexes.get(nextId) ?? Number.MAX_SAFE_INTEGER));
+        lowLinks.set(
+          nodeId,
+          Math.min(
+            lowLinks.get(nodeId) ?? Number.MAX_SAFE_INTEGER,
+            indexes.get(nextId) ?? Number.MAX_SAFE_INTEGER
+          )
+        );
       }
     }
 
@@ -70,6 +82,6 @@ export function detectCycles(graph: Pick<TracepackGraph, "edges" | "nodes">): Cy
 
   return {
     cycleNodeIds,
-    cycles: cycles.sort((left, right) => left.join(">").localeCompare(right.join(">")))
+    cycles: cycles.sort((left, right) => left.join(">").localeCompare(right.join(">"))),
   };
 }

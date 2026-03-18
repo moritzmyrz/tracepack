@@ -34,6 +34,6 @@ export function formatHelp(): string {
     "Exit codes",
     "  0 success",
     "  1 usage or runtime error",
-    "  2 duplicate versions found with --check-duplicates"
+    "  2 duplicate versions found with --check-duplicates",
   ].join("\n");
 }

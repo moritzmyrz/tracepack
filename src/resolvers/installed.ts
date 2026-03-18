@@ -1,12 +1,12 @@
 import Arborist from "@npmcli/arborist";
-import { locationToId, toRelativePosixPath } from "../utils/path.js";
 import type { DependencyType, TracepackGraph } from "../core/types.js";
+import { locationToId, toRelativePosixPath } from "../utils/path.js";
 import {
+  type MutableGraphShape,
   createEmptyGraph,
   createProjectNode,
   discoverProjectPackages,
   finalizeResolvedGraph,
-  type MutableGraphShape
 } from "./shared.js";
 
 interface ArboristEdgeLike {
@@ -35,12 +35,14 @@ interface ArboristTreeLike extends ArboristNodeLike {
 
 export async function resolveInstalledGraph(cwd: string): Promise<TracepackGraph> {
   const projectPackages = await discoverProjectPackages(cwd, {
-    requireRootManifest: false
+    requireRootManifest: false,
   });
-  const projectLocations = new Map(projectPackages.map((projectPackage) => [projectPackage.location, projectPackage]));
+  const projectLocations = new Map(
+    projectPackages.map((projectPackage) => [projectPackage.location, projectPackage])
+  );
   const graph = createEmptyGraph();
   const arborist = new Arborist({
-    path: cwd
+    path: cwd,
   });
   const tree = (await arborist.loadActual()) as ArboristTreeLike;
   const inventory = [...(tree.inventory?.values() ?? [])];
@@ -70,7 +72,7 @@ export async function resolveInstalledGraph(cwd: string): Promise<TracepackGraph
       private: resolvedNode.package?.private ?? false,
       source: "installed",
       specifier: null,
-      version: resolvedNode.package?.version ?? null
+      version: resolvedNode.package?.version ?? null,
     });
   }
 
@@ -109,7 +111,7 @@ function addInstalledEdges(graph: MutableGraphShape, cwd: string, node: Arborist
       from: fromId,
       specifier: edge.spec ?? null,
       to: toId,
-      type: mapInstalledDependencyType(edge.type)
+      type: mapInstalledDependencyType(edge.type),
     });
   }
 }

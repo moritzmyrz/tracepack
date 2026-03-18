@@ -37,8 +37,8 @@ export interface TracepackGraph {
 }
 
 export interface BuildGraphOptions {
-  cwd?: string;
-  source?: TracepackSource;
+  cwd?: string | undefined;
+  source?: TracepackSource | undefined;
 }
 
 export interface DuplicateVersionGroup {
@@ -62,21 +62,23 @@ export interface ReversePath {
 }
 
 export interface RenderOptions {
-  focus?: string;
-  maxDepth?: number;
-  omit?: DependencyType[];
-  reverse?: string;
-  reversePathLimit?: number;
+  focus?: string | undefined;
+  maxDepth?: number | undefined;
+  omit?: DependencyType[] | undefined;
+  reverse?: string | undefined;
+  reversePathLimit?: number | undefined;
 }
 
 export interface TracepackGraphViewMeta extends TracepackGraphMeta {
-  focus?: string;
+  focus?: string | undefined;
   omittedTypes: DependencyType[];
-  reverse?: string;
-  truncatedReversePaths?: {
-    shown: number;
-    total: number;
-  };
+  reverse?: string | undefined;
+  truncatedReversePaths?:
+    | {
+        shown: number;
+        total: number;
+      }
+    | undefined;
 }
 
 export interface TracepackGraphView {

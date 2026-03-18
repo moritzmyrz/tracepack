@@ -21,5 +21,5 @@ export type {
   TracepackGraphViewMeta,
   TracepackNode,
   TracepackNodeKind,
-  TracepackSource
+  TracepackSource,
 } from "./core/types.js";

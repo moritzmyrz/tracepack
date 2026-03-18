@@ -1,7 +1,7 @@
 import path from "node:path";
+import type { ResolvedTracepackSource, TracepackGraph, TracepackSource } from "../core/types.js";
 import { TracepackError } from "../utils/errors.js";
 import { pathExists } from "../utils/fs.js";
-import type { ResolvedTracepackSource, TracepackGraph, TracepackSource } from "../core/types.js";
 import { resolveInstalledGraph } from "./installed.js";
 import { resolveLockfileGraph } from "./lockfile.js";
 import { resolveManifestGraph } from "./manifest.js";

@@ -1,13 +1,10 @@
-import { createGraphView } from "../core/view.js";
 import type { RenderOptions, TracepackGraph, TracepackNode } from "../core/types.js";
+import { createGraphView } from "../core/view.js";
 import { escapeDotLabel } from "../utils/text.js";
 
 export function toDot(graph: TracepackGraph, options: RenderOptions = {}): string {
   const view = createGraphView(graph, options);
-  const lines = [
-    "digraph tracepack {",
-    '  rankdir="LR";'
-  ];
+  const lines = ["digraph tracepack {", '  rankdir="LR";'];
 
   for (const node of view.nodes) {
     lines.push(`  "${escapeDotLabel(node.id)}" [${formatNodeAttributes(node)}];`);
@@ -36,8 +33,7 @@ function formatNodeAttributes(node: TracepackNode): string {
 
   const versionOrSpecifier = node.version ?? node.specifier;
   const label = versionOrSpecifier ? `${node.name}@${versionOrSpecifier}` : node.name;
-  const shape =
-    node.kind === "package" ? "ellipse" : node.kind === "declared" ? "note" : "box";
+  const shape = node.kind === "package" ? "ellipse" : node.kind === "declared" ? "note" : "box";
 
   return `label="${escapeDotLabel(label)}${suffix}", shape="${shape}"`;
 }

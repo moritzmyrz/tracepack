@@ -6,7 +6,8 @@ export function normalizeLocation(location: string): string {
   }
 
   const normalized = path.posix.normalize(location.replaceAll("\\", "/"));
-  return normalized === "." ? "" : normalized.replace(/^\.\/+/, "");
+  const withoutRelativePrefix = normalized === "." ? "" : normalized.replace(/^\.\/+/, "");
+  return withoutRelativePrefix.replace(/\/+$/, "");
 }
 
 export function locationToId(location: string): string {
@@ -45,7 +46,9 @@ export function isExternalPackageLocation(location: string): boolean {
 }
 
 export function joinNodeModulesPath(baseLocation: string, packageName: string): string {
-  return normalizeLocation(path.posix.join(baseLocation, "node_modules", ...packageName.split("/")));
+  return normalizeLocation(
+    path.posix.join(baseLocation, "node_modules", ...packageName.split("/"))
+  );
 }
 
 export function dirnameLocation(location: string): string {

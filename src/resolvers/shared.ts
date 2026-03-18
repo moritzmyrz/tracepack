@@ -1,5 +1,11 @@
 import path from "node:path";
 import { glob } from "tinyglobby";
+import type {
+  ResolvedTracepackSource,
+  TracepackEdge,
+  TracepackGraph,
+  TracepackNode,
+} from "../core/types.js";
 import { TracepackError } from "../utils/errors.js";
 import { pathExists } from "../utils/fs.js";
 import { readJsonFile } from "../utils/json.js";
@@ -7,14 +13,8 @@ import {
   inferPackageNameFromLocation,
   isExternalPackageLocation,
   locationToId,
-  normalizeLocation
+  normalizeLocation,
 } from "../utils/path.js";
-import type {
-  ResolvedTracepackSource,
-  TracepackEdge,
-  TracepackGraph,
-  TracepackNode
-} from "../core/types.js";
 
 export interface PackageJsonLike {
   dependencies?: Record<string, string>;
@@ -49,7 +49,7 @@ export function createEmptyGraph(): MutableGraphShape {
     edges: [],
     nodes: [],
     roots: [],
-    warnings: []
+    warnings: [],
   };
 }
 
@@ -65,10 +65,10 @@ export function finalizeResolvedGraph(
       cycleNodeIds: [],
       cycles: [],
       source,
-      warnings: graph.warnings
+      warnings: graph.warnings,
     },
     nodes: graph.nodes,
-    roots: graph.roots
+    roots: graph.roots,
   };
 }
 
@@ -81,10 +81,7 @@ export async function discoverProjectPackages(
 
   if (!(await pathExists(rootManifestPath))) {
     if (requireRootManifest) {
-      throw new TracepackError(
-        "TRACEPACK_MISSING_MANIFEST",
-        `No package.json found in ${cwd}.`
-      );
+      throw new TracepackError("TRACEPACK_MISSING_MANIFEST", `No package.json found in ${cwd}.`);
     }
 
     return [];
@@ -97,11 +94,10 @@ export async function discoverProjectPackages(
       location: "",
       manifest: rootManifest,
       manifestPath: rootManifestPath,
-      name:
-        rootManifest.name ?? inferPackageNameFromLocation("", path.basename(cwd)),
+      name: rootManifest.name ?? inferPackageNameFromLocation("", path.basename(cwd)),
       private: rootManifest.private ?? false,
-      version: rootManifest.version ?? null
-    }
+      version: rootManifest.version ?? null,
+    },
   ];
 
   const workspacePatterns = extractWorkspacePatterns(rootManifest.workspaces);
@@ -112,7 +108,7 @@ export async function discoverProjectPackages(
   const workspaceDirs = await glob(workspacePatterns, {
     cwd,
     ignore: ["**/node_modules/**"],
-    onlyDirectories: true
+    onlyDirectories: true,
   });
 
   for (const directory of workspaceDirs.sort((left, right) => left.localeCompare(right))) {
@@ -131,7 +127,7 @@ export async function discoverProjectPackages(
       manifestPath,
       name: manifest.name ?? inferPackageNameFromLocation(location, path.basename(location)),
       private: manifest.private ?? false,
-      version: manifest.version ?? null
+      version: manifest.version ?? null,
     });
   }
 
@@ -150,7 +146,7 @@ export function createProjectNode(
     private: projectPackage.private,
     source,
     specifier: null,
-    version: projectPackage.version
+    version: projectPackage.version,
   };
 }
 

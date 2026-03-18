@@ -1,5 +1,5 @@
-import type { DuplicateGroup, TracepackGraph } from "./types.js";
 import { compareStrings } from "../utils/sort.js";
+import type { DuplicateGroup, TracepackGraph } from "./types.js";
 
 export function findDuplicates(graph: Pick<TracepackGraph, "nodes">): DuplicateGroup[] {
   const byName = new Map<string, Map<string, string[]>>();
@@ -24,8 +24,8 @@ export function findDuplicates(graph: Pick<TracepackGraph, "nodes">): DuplicateG
         .sort(([left], [right]) => compareStrings(left, right))
         .map(([version, nodeIds]) => ({
           nodeIds: [...nodeIds].sort(compareStrings),
-          version
-        }))
+          version,
+        })),
     }))
     .sort((left, right) => compareStrings(left.name, right.name));
 }
