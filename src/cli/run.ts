@@ -1,0 +1,254 @@
+import path from "node:path";
+import { parseArgs } from "node:util";
+import { buildGraph } from "../core/build-graph.js";
+import { findDuplicates } from "../core/duplicates.js";
+import type { DependencyType, RenderOptions, TracepackSource } from "../core/types.js";
+import { toAscii } from "../renderers/ascii.js";
+import { toDot } from "../renderers/dot.js";
+import { toJson } from "../renderers/json.js";
+import { TracepackError } from "../utils/errors.js";
+import { compareStrings, uniqueSorted } from "../utils/sort.js";
+import { formatHelp } from "./help.js";
+import { TRACEPACK_VERSION } from "../version.js";
+
+export interface CliRuntime {
+  cwd: () => string;
+  stderr: (output: string) => void;
+  stdout: (output: string) => void;
+}
+
+export async function runCli(
+  argv: string[],
+  runtime: CliRuntime = {
+    cwd: () => process.cwd(),
+    stderr: (output) => process.stderr.write(output),
+    stdout: (output) => process.stdout.write(output)
+  }
+): Promise<number> {
+  try {
+    const options = parseCliArguments(argv);
+
+    if (options.help) {
+      runtime.stdout(`${formatHelp()}\n`);
+      return 0;
+    }
+
+    if (options.version) {
+      runtime.stdout(`${TRACEPACK_VERSION}\n`);
+      return 0;
+    }
+
+    const cwd = path.resolve(options.cwd ?? runtime.cwd());
+    const graph = await buildGraph({
+      cwd,
+      source: options.source
+    });
+    const duplicates = findDuplicates(graph);
+
+    if ((options.duplicates || options.checkDuplicates) && options.dot) {
+      throw new TracepackError(
+        "TRACEPACK_USAGE",
+        "Duplicate reports are text or JSON outputs. --dot cannot be combined with --duplicates or --check-duplicates."
+      );
+    }
+
+    if ((options.duplicates || options.checkDuplicates) && (options.focus || options.reverse)) {
+      throw new TracepackError(
+        "TRACEPACK_USAGE",
+        "Duplicate reports do not combine with --focus or --reverse in v0.1.0."
+      );
+    }
+
+    if (options.duplicates || options.checkDuplicates) {
+      const duplicateOutput = options.json
+        ? JSON.stringify({ duplicates }, null, 2)
+        : formatDuplicateReport(duplicates);
+      runtime.stdout(`${duplicateOutput}\n`);
+
+      if (options.checkDuplicates && duplicates.length > 0) {
+        return 2;
+      }
+
+      return 0;
+    }
+
+    const renderOptions: RenderOptions = {
+      focus: options.focus,
+      maxDepth: options.maxDepth,
+      omit: options.omit,
+      reverse: options.reverse
+    };
+
+    const output = options.dot
+      ? toDot(graph, renderOptions)
+      : options.json
+        ? toJson(graph, renderOptions)
+        : toAscii(graph, renderOptions);
+
+    runtime.stdout(`${output}\n`);
+    return 0;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    runtime.stderr(`Tracepack error: ${message}\n`);
+    return 1;
+  }
+}
+
+interface ParsedCliOptions {
+  checkDuplicates: boolean;
+  cwd?: string;
+  dot: boolean;
+  duplicates: boolean;
+  focus?: string;
+  help: boolean;
+  json: boolean;
+  maxDepth?: number;
+  omit: DependencyType[];
+  reverse?: string;
+  source: TracepackSource;
+  version: boolean;
+}
+
+function parseCliArguments(argv: string[]): ParsedCliOptions {
+  const { values } = parseArgs({
+    allowPositionals: false,
+    args: argv,
+    options: {
+      "check-duplicates": {
+        type: "boolean"
+      },
+      cwd: {
+        type: "string"
+      },
+      dot: {
+        type: "boolean"
+      },
+      duplicates: {
+        type: "boolean"
+      },
+      focus: {
+        type: "string"
+      },
+      help: {
+        short: "h",
+        type: "boolean"
+      },
+      json: {
+        type: "boolean"
+      },
+      "max-depth": {
+        type: "string"
+      },
+      omit: {
+        multiple: true,
+        type: "string"
+      },
+      reverse: {
+        type: "string"
+      },
+      source: {
+        type: "string"
+      },
+      version: {
+        short: "v",
+        type: "boolean"
+      }
+    },
+    strict: true
+  });
+
+  if (values.json && values.dot) {
+    throw new TracepackError("TRACEPACK_USAGE", "Choose either --json or --dot, not both.");
+  }
+
+  if (values.focus && values.reverse) {
+    throw new TracepackError("TRACEPACK_USAGE", "Choose either --focus or --reverse, not both.");
+  }
+
+  const source = parseSource(values.source);
+
+  return {
+    checkDuplicates: values["check-duplicates"] ?? false,
+    cwd: values.cwd,
+    dot: values.dot ?? false,
+    duplicates: values.duplicates ?? false,
+    focus: values.focus,
+    help: values.help ?? false,
+    json: values.json ?? false,
+    maxDepth: parseMaxDepth(values["max-depth"]),
+    omit: parseOmit(values.omit ?? []),
+    reverse: values.reverse,
+    source,
+    version: values.version ?? false
+  };
+}
+
+function parseSource(source: string | undefined): TracepackSource {
+  if (!source) {
+    return "auto";
+  }
+
+  if (source === "auto" || source === "installed" || source === "lockfile" || source === "manifest") {
+    return source;
+  }
+
+  throw new TracepackError(
+    "TRACEPACK_USAGE",
+    `Unsupported source "${source}". Expected auto, lockfile, installed, or manifest.`
+  );
+}
+
+function parseMaxDepth(rawValue: string | undefined): number | undefined {
+  if (rawValue === undefined) {
+    return undefined;
+  }
+
+  const parsed = Number.parseInt(rawValue, 10);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new TracepackError(
+      "TRACEPACK_USAGE",
+      `Invalid --max-depth value "${rawValue}". Expected a non-negative integer.`
+    );
+  }
+
+  return parsed;
+}
+
+function parseOmit(values: string[]): DependencyType[] {
+  if (values.length === 0) {
+    return [];
+  }
+
+  const omitValues = values
+    .flatMap((value) => value.split(","))
+    .map((value) => value.trim())
+    .filter(Boolean);
+
+  for (const omitValue of omitValues) {
+    if (omitValue !== "dev" && omitValue !== "peer" && omitValue !== "optional") {
+      throw new TracepackError(
+        "TRACEPACK_USAGE",
+        `Unsupported omit value "${omitValue}". Expected dev, peer, or optional.`
+      );
+    }
+  }
+
+  return uniqueSorted(omitValues) as DependencyType[];
+}
+
+function formatDuplicateReport(duplicates: ReturnType<typeof findDuplicates>): string {
+  if (duplicates.length === 0) {
+    return "No duplicate versions found.";
+  }
+
+  const lines = ["Duplicate versions"];
+
+  for (const duplicate of [...duplicates].sort((left, right) => compareStrings(left.name, right.name))) {
+    const versions = duplicate.versions
+      .map((version) => `${version.version} (${version.nodeIds.length})`)
+      .join(", ");
+    lines.push(`- ${duplicate.name}: ${versions}`);
+  }
+
+  return lines.join("\n");
+}
