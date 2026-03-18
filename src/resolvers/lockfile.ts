@@ -60,8 +60,7 @@ export async function resolveLockfileGraph(cwd: string): Promise<TracepackGraph>
   for (const [rawLocation, entry] of Object.entries(lockfile.packages)) {
     const location = normalizeLocation(rawLocation);
     if (entry.link) {
-      const target = normalizeLocation(path.posix.normalize(path.posix.join(location, entry.resolved ?? "")));
-      linkTargets.set(location, target);
+      linkTargets.set(location, entry.resolved ?? "");
       continue;
     }
     packageEntries.set(location, entry);
@@ -166,7 +165,7 @@ function resolveDependencyLocation(
 
   while (true) {
     const candidate = joinNodeModulesPath(currentLocation, dependencyName);
-    const resolvedCandidate = resolveLinkTarget(candidate, linkTargets);
+    const resolvedCandidate = resolveLinkTarget(candidate, packageEntries, linkTargets);
 
     if (packageEntries.has(resolvedCandidate)) {
       return resolvedCandidate;
@@ -183,12 +182,27 @@ function resolveDependencyLocation(
 }
 
 function resolveLinkTarget(location: string, linkTargets: Map<string, string>): string {
+function resolveLinkTarget(
+  location: string,
+  packageEntries: Map<string, LockfilePackageEntry>,
+  linkTargets: Map<string, string>
+): string {
   let currentLocation = normalizeLocation(location);
   const visited = new Set<string>();
 
   while (linkTargets.has(currentLocation) && !visited.has(currentLocation)) {
     visited.add(currentLocation);
-    currentLocation = normalizeLocation(linkTargets.get(currentLocation) ?? currentLocation);
+    const rawTarget = linkTargets.get(currentLocation) ?? currentLocation;
+    const cleanedTarget = normalizeLocation(rawTarget.replace(/^file:/, ""));
+    const candidates = [
+      cleanedTarget,
+      normalizeLocation(path.posix.join(dirnameLocation(currentLocation), cleanedTarget)),
+      normalizeLocation(path.posix.join(currentLocation, cleanedTarget))
+    ];
+
+    currentLocation =
+      candidates.find((candidate) => packageEntries.has(candidate) || linkTargets.has(candidate)) ??
+      cleanedTarget;
   }
 
   return currentLocation;

@@ -4,6 +4,7 @@ import { detectCycles } from "./cycles.js";
 import { buildNodeMap, buildOutgoingEdgeMap, sortGraph } from "./graph-utils.js";
 import { findReversePaths } from "./reverse-paths.js";
 import type {
+  DependencyType,
   RenderOptions,
   TracepackEdge,
   TracepackGraph,
@@ -25,10 +26,8 @@ export function createGraphView(graph: TracepackGraph, options: RenderOptions = 
     );
   }
 
-  const omittedTypes = uniqueSorted(options.omit ?? []) as RenderOptions["omit"] extends infer T
-    ? Extract<T, string>[]
-    : never;
-  const omittedGraph = applyOmit(graph, omittedTypes ?? []);
+  const omittedTypes = uniqueSorted(options.omit ?? []) as DependencyType[];
+  const omittedGraph = applyOmit(graph, omittedTypes);
   let subset: GraphSubset = omittedGraph;
   let truncatedReversePaths: TracepackGraphView["meta"]["truncatedReversePaths"];
 
@@ -80,7 +79,7 @@ export function createGraphView(graph: TracepackGraph, options: RenderOptions = 
     meta: {
       ...sortedGraph.meta,
       focus: options.focus,
-      omittedTypes: omittedTypes ?? [],
+      omittedTypes,
       reverse: options.reverse,
       truncatedReversePaths
     },
