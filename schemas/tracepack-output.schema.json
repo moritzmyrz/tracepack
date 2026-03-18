@@ -1,0 +1,319 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/moritzmyrz/tracepack/blob/main/schemas/tracepack-output.schema.json",
+  "title": "Tracepack Output",
+  "description": "Stable JSON schema for Tracepack CLI and library JSON reports.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/graphReport"
+    },
+    {
+      "$ref": "#/$defs/duplicateReport"
+    }
+  ],
+  "$defs": {
+    "dependencyType": {
+      "type": "string",
+      "enum": ["dev", "optional", "peer", "prod"]
+    },
+    "graphEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "specifier", "to", "type"],
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "specifier": {
+          "type": ["string", "null"]
+        },
+        "to": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/dependencyType"
+        }
+      }
+    },
+    "graphNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "location", "name", "private", "source", "specifier", "version"],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["declared", "package", "root", "workspace"]
+        },
+        "location": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "private": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["installed", "lockfile", "manifest"]
+        },
+        "specifier": {
+          "type": ["string", "null"]
+        },
+        "version": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "selectionSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["matchCount", "matchedNodeIds", "matchedVersions", "omittedMatchCount"],
+      "properties": {
+        "matchCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "matchedNodeIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "matchedVersions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "omittedMatchCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "truncatedReversePaths": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hasMore", "shown"],
+      "properties": {
+        "hasMore": {
+          "type": "boolean"
+        },
+        "shown": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "graphReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "schemaVersion", "meta", "roots", "nodes", "edges"],
+      "properties": {
+        "kind": {
+          "const": "graph"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cwd", "cycleNodeIds", "cycles", "omittedTypes", "source", "warnings"],
+          "properties": {
+            "cwd": {
+              "type": "string"
+            },
+            "cycleNodeIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "cycles": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "displayedReversePathCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "focus": {
+              "type": "string"
+            },
+            "omittedTypes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/dependencyType"
+              }
+            },
+            "reverse": {
+              "type": "string"
+            },
+            "selectionSummary": {
+              "$ref": "#/$defs/selectionSummary"
+            },
+            "source": {
+              "type": "string",
+              "enum": ["installed", "lockfile", "manifest"]
+            },
+            "truncatedReversePaths": {
+              "$ref": "#/$defs/truncatedReversePaths"
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "roots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/graphNode"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/graphEdge"
+          }
+        }
+      }
+    },
+    "duplicateOccurrence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["location", "nodeId", "parentNodeIds", "paths"],
+      "properties": {
+        "location": {
+          "type": "string"
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "parentNodeIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "duplicateVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodeIds", "occurrences", "version"],
+      "properties": {
+        "nodeIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "occurrences": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/duplicateOccurrence"
+          }
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "duplicateReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "schemaVersion", "meta", "duplicates"],
+      "properties": {
+        "kind": {
+          "const": "duplicates"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cwd", "pathLimitPerOccurrence", "source", "warnings"],
+          "properties": {
+            "cwd": {
+              "type": "string"
+            },
+            "pathLimitPerOccurrence": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "source": {
+              "type": "string",
+              "enum": ["installed", "lockfile", "manifest"]
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "duplicates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "occurrenceCount", "versionCount", "versions"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "occurrenceCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "versionCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "versions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/duplicateVersion"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

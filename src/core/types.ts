@@ -41,17 +41,32 @@ export interface BuildGraphOptions {
   source?: TracepackSource | undefined;
 }
 
+export interface DuplicateOccurrence {
+  location: string;
+  nodeId: string;
+  parentNodeIds: string[];
+  paths: string[][];
+}
+
 export interface DuplicateVersionGroup {
   nodeIds: string[];
+  occurrences: DuplicateOccurrence[];
   version: string;
 }
 
 export interface DuplicateGroup {
   name: string;
+  occurrenceCount: number;
+  versionCount: number;
   versions: DuplicateVersionGroup[];
 }
 
+export interface FindDuplicatesOptions {
+  pathLimitPerOccurrence?: number;
+}
+
 export interface FindReversePathsOptions {
+  maxPaths?: number;
   maxPathsPerMatch?: number;
 }
 
@@ -59,6 +74,13 @@ export interface ReversePath {
   matchId: string;
   nodeIds: string[];
   packageName: string;
+}
+
+export interface SelectionSummary {
+  matchCount: number;
+  matchedNodeIds: string[];
+  matchedVersions: string[];
+  omittedMatchCount: number;
 }
 
 export interface RenderOptions {
@@ -70,13 +92,16 @@ export interface RenderOptions {
 }
 
 export interface TracepackGraphViewMeta extends TracepackGraphMeta {
+  displayedReversePathCount?: number | undefined;
   focus?: string | undefined;
   omittedTypes: DependencyType[];
   reverse?: string | undefined;
+  selectionSummary?: SelectionSummary | undefined;
   truncatedReversePaths?:
     | {
+        hasMore: boolean;
         shown: number;
-        total: number;
+        total?: number;
       }
     | undefined;
 }

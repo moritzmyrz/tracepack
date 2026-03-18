@@ -32,29 +32,38 @@ export function createGraphView(
   const omittedTypes = uniqueSorted(options.omit ?? []) as DependencyType[];
   const omittedGraph = applyOmit(graph, omittedTypes);
   let subset: GraphSubset = omittedGraph;
+  let displayedReversePathCount: number | undefined;
   let truncatedReversePaths: TracepackGraphView["meta"]["truncatedReversePaths"];
+  let selectionSummary: TracepackGraphView["meta"]["selectionSummary"];
 
   if (options.focus) {
+    selectionSummary = summarizeMatches(graph, omittedGraph, options.focus);
+    if ((selectionSummary?.matchCount ?? 0) === 0) {
+      throw createMissingPackageError(graph, omittedGraph, options.focus, omittedTypes);
+    }
     const focused = createFocusedSubset(omittedGraph, options.focus);
     subset = focused;
   }
 
   if (options.reverse) {
     const reversePathLimit = options.reversePathLimit ?? Number.POSITIVE_INFINITY;
-    const allPaths = findReversePaths(omittedGraph, options.reverse);
-
-    if (allPaths.length === 0) {
-      throw new TracepackError(
-        "TRACEPACK_NOT_FOUND",
-        `No package named "${options.reverse}" was found in the dependency graph.`
-      );
+    selectionSummary = summarizeMatches(graph, omittedGraph, options.reverse);
+    if ((selectionSummary?.matchCount ?? 0) === 0) {
+      throw createMissingPackageError(graph, omittedGraph, options.reverse, omittedTypes);
     }
+    const allPaths = Number.isFinite(reversePathLimit)
+      ? findReversePaths(omittedGraph, options.reverse, {
+          maxPaths: reversePathLimit + 1,
+          maxPathsPerMatch: reversePathLimit + 1,
+        })
+      : findReversePaths(omittedGraph, options.reverse);
 
     const shownPaths = allPaths.slice(0, reversePathLimit);
+    displayedReversePathCount = shownPaths.length;
     if (shownPaths.length < allPaths.length) {
       truncatedReversePaths = {
+        hasMore: true,
         shown: shownPaths.length,
-        total: allPaths.length,
       };
     }
 
@@ -81,9 +90,11 @@ export function createGraphView(
     edges: sortedGraph.edges,
     meta: {
       ...sortedGraph.meta,
+      displayedReversePathCount,
       focus: options.focus,
       omittedTypes,
       reverse: options.reverse,
+      selectionSummary,
       truncatedReversePaths,
     },
     nodes: sortedGraph.nodes,
@@ -234,4 +245,56 @@ function collectReachableNodeIds(
   }
 
   return reachable;
+}
+
+function summarizeMatches(
+  graph: TracepackGraph,
+  filteredGraph: GraphSubset,
+  packageName: string
+): TracepackGraphView["meta"]["selectionSummary"] {
+  const originalMatches = findNodeIdsByName(graph.nodes, packageName);
+  const filteredMatches = findNodeIdsByName(filteredGraph.nodes, packageName);
+  const filteredNodeMap = buildNodeMap({
+    nodes: filteredGraph.nodes,
+  });
+
+  return {
+    matchCount: filteredMatches.length,
+    matchedNodeIds: filteredMatches,
+    matchedVersions: uniqueSorted(
+      filteredMatches
+        .map((nodeId) => filteredNodeMap.get(nodeId)?.version)
+        .filter((version): version is string => Boolean(version))
+    ),
+    omittedMatchCount: Math.max(0, originalMatches.length - filteredMatches.length),
+  };
+}
+
+function createMissingPackageError(
+  graph: TracepackGraph,
+  filteredGraph: GraphSubset,
+  packageName: string,
+  omittedTypes: DependencyType[]
+): TracepackError {
+  const originalMatches = findNodeIdsByName(graph.nodes, packageName);
+  const filteredMatches = findNodeIdsByName(filteredGraph.nodes, packageName);
+
+  if (filteredMatches.length === 0 && originalMatches.length > 0 && omittedTypes.length > 0) {
+    return new TracepackError(
+      "TRACEPACK_FILTERED_OUT",
+      `Package "${packageName}" exists in the dependency graph, but every matching node was omitted by --omit ${omittedTypes.join(", ")}.`
+    );
+  }
+
+  return new TracepackError(
+    "TRACEPACK_NOT_FOUND",
+    `No package named "${packageName}" was found in the dependency graph.`
+  );
+}
+
+function findNodeIdsByName(nodes: TracepackNode[], packageName: string): string[] {
+  return nodes
+    .filter((node) => node.name === packageName)
+    .map((node) => node.id)
+    .sort((left, right) => left.localeCompare(right));
 }

@@ -9,7 +9,7 @@ It helps answer the questions that come up in real repos:
 - What pulled it in?
 - Where are duplicate versions hiding?
 
-Tracepack is not trying to be a generic graph generator or a browser UI. The goal for v0.1.0 is a fast, maintainable, npm-first tool that produces practical output for terminals, scripts, and CI.
+Tracepack is not trying to be a generic graph generator or a browser UI. The goal for v0.1.x is a fast, maintainable, npm-first tool that produces practical output for terminals, scripts, and CI.
 
 ## Why Tracepack Exists
 
@@ -117,10 +117,13 @@ Reverse tracing:
 
 ```text
 Tracepack reverse view for "esbuild" (lockfile)
+matches: 1 | versions: 0.21.5 | paths: 2
 
 app@1.0.0 [root]
+├─ tsx@4.19.2
+│  └─ esbuild@0.21.5
 └─ vite@5.4.2
-   └─ esbuild@0.21.5
+   └─ esbuild@0.21.5 [seen]
 ```
 
 DOT output is designed to work cleanly with Graphviz and other tooling:
@@ -167,16 +170,31 @@ Public API:
 
 Tracepack is designed to be useful outside interactive terminals.
 
-- JSON output is stable and deterministic
+- JSON output is stable, deterministic, and tagged with `schemaVersion` and `kind`
 - `--check-duplicates` returns exit code `2` when duplicate versions are found
 - plain text output avoids terminal-only formatting assumptions
+- duplicate JSON reports include concrete install locations, parent ids, and root-to-package paths
 
 Example:
 
 ```bash
 tracepack --check-duplicates
 tracepack --json > tracepack-report.json
+tracepack --duplicates --json > tracepack-duplicates.json
 ```
+
+## JSON Schema
+
+Tracepack ships a stable JSON schema for both graph and duplicate reports at
+[`schemas/tracepack-output.schema.json`](./schemas/tracepack-output.schema.json).
+
+Every JSON payload includes:
+
+- `schemaVersion`: the stable schema version for machine consumers
+- `kind`: either `graph` or `duplicates`
+
+Graph reports come from `tracepack --json`. Duplicate reports come from
+`tracepack --duplicates --json` and `tracepack --check-duplicates --json`.
 
 ## Architecture
 
@@ -197,7 +215,6 @@ Planned follow-up work includes:
 - a dedicated explain-style CLI mode
 - optional CI failure for cycle detection
 - lockfile diffing between revisions
-- richer duplicate reports with hoist and location context
 - package include and exclude filters
 - pnpm backend after npm behavior is solid
 - Yarn backend after npm behavior is solid

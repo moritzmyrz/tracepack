@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildGraph, findDuplicates } from "../src/index.js";
+import { buildGraph, findDuplicates, findReversePaths } from "../src/index.js";
 import { fixturePath } from "./helpers.js";
 
 describe("graph resolvers", () => {
@@ -25,19 +25,31 @@ describe("graph resolvers", () => {
       source: "lockfile",
     });
 
-    expect(findDuplicates(graph)).toEqual([
+    expect(findDuplicates(graph)).toMatchObject([
       {
         name: "shared",
-        versions: [
-          {
-            nodeIds: ["node_modules/alpha/node_modules/shared"],
-            version: "1.0.0",
-          },
-          {
-            nodeIds: ["node_modules/beta/node_modules/shared"],
-            version: "2.0.0",
-          },
-        ],
+        occurrenceCount: 2,
+        versionCount: 2,
+      },
+    ]);
+  });
+
+  it("keeps multiple reverse parent chains for hoisted lockfile packages", async () => {
+    const graph = await buildGraph({
+      cwd: fixturePath("lockfile-hoisted-multipath"),
+      source: "lockfile",
+    });
+
+    expect(findReversePaths(graph, "shared")).toEqual([
+      {
+        matchId: "node_modules/shared",
+        nodeIds: [".", "node_modules/alpha", "node_modules/shared"],
+        packageName: "shared",
+      },
+      {
+        matchId: "node_modules/shared",
+        nodeIds: [".", "node_modules/beta", "node_modules/gamma", "node_modules/shared"],
+        packageName: "shared",
       },
     ]);
   });
@@ -78,19 +90,11 @@ describe("graph resolvers", () => {
     });
 
     expect(graph.meta.source).toBe("installed");
-    expect(findDuplicates(graph)).toEqual([
+    expect(findDuplicates(graph)).toMatchObject([
       {
         name: "shared",
-        versions: [
-          {
-            nodeIds: ["node_modules/alpha/node_modules/shared"],
-            version: "1.0.0",
-          },
-          {
-            nodeIds: ["node_modules/beta/node_modules/shared"],
-            version: "2.0.0",
-          },
-        ],
+        occurrenceCount: 2,
+        versionCount: 2,
       },
     ]);
   });

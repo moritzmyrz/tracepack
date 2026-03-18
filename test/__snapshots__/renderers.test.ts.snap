@@ -1,0 +1,117 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`renderers > renders Graphviz DOT output for reverse views 1`] = `
+"digraph tracepack {
+  rankdir="LR";
+  "." [label="hoisted-multipath-app@1.0.0\\n[root]", shape="box"];
+  "node_modules/alpha" [label="alpha@1.0.0", shape="ellipse"];
+  "node_modules/beta" [label="beta@1.0.0", shape="ellipse"];
+  "node_modules/gamma" [label="gamma@1.0.0", shape="ellipse"];
+  "node_modules/shared" [label="shared@1.0.0", shape="ellipse"];
+  "." -> "node_modules/alpha" [label="prod: 1.0.0"];
+  "." -> "node_modules/beta" [label="prod: 1.0.0"];
+  "node_modules/alpha" -> "node_modules/shared" [label="prod: 1.0.0"];
+  "node_modules/beta" -> "node_modules/gamma" [label="prod: 1.0.0"];
+  "node_modules/gamma" -> "node_modules/shared" [label="prod: 1.0.0"];
+}"
+`;
+
+exports[`renderers > renders readable ASCII output with duplicate summaries 1`] = `
+"Tracepack graph (lockfile)
+
+duplicate-app@1.0.0 [root]
+├─ alpha@1.0.0
+│  └─ shared@1.0.0 [duplicate versions]
+└─ beta@1.0.0
+   └─ shared@2.0.0 [duplicate versions]
+
+Duplicate versions
+- shared: 1.0.0 (1), 2.0.0 (1)"
+`;
+
+exports[`renderers > renders reverse ASCII output with multiple parent chains 1`] = `
+"Tracepack reverse view for "shared" (lockfile)
+matches: 1 | versions: 1.0.0 | paths: 2
+
+hoisted-multipath-app@1.0.0 [root]
+├─ alpha@1.0.0
+│  └─ shared@1.0.0
+└─ beta@1.0.0
+   └─ gamma@1.0.0
+      └─ shared@1.0.0 [seen]"
+`;
+
+exports[`renderers > renders stable JSON views for focused output 1`] = `
+"{
+  "kind": "graph",
+  "schemaVersion": 1,
+  "meta": {
+    "cwd": "<cwd>",
+    "cycleNodeIds": [],
+    "cycles": [],
+    "focus": "react",
+    "omittedTypes": [],
+    "selectionSummary": {
+      "matchCount": 1,
+      "matchedNodeIds": [
+        "node_modules/react"
+      ],
+      "matchedVersions": [
+        "18.3.1"
+      ],
+      "omittedMatchCount": 0
+    },
+    "source": "lockfile",
+    "warnings": []
+  },
+  "roots": [
+    "node_modules/react"
+  ],
+  "nodes": [
+    {
+      "id": "node_modules/js-tokens",
+      "kind": "package",
+      "location": "node_modules/js-tokens",
+      "name": "js-tokens",
+      "private": false,
+      "source": "lockfile",
+      "specifier": null,
+      "version": "4.0.0"
+    },
+    {
+      "id": "node_modules/loose-envify",
+      "kind": "package",
+      "location": "node_modules/loose-envify",
+      "name": "loose-envify",
+      "private": false,
+      "source": "lockfile",
+      "specifier": null,
+      "version": "1.4.0"
+    },
+    {
+      "id": "node_modules/react",
+      "kind": "package",
+      "location": "node_modules/react",
+      "name": "react",
+      "private": false,
+      "source": "lockfile",
+      "specifier": null,
+      "version": "18.3.1"
+    }
+  ],
+  "edges": [
+    {
+      "from": "node_modules/loose-envify",
+      "specifier": "^4.0.0",
+      "to": "node_modules/js-tokens",
+      "type": "prod"
+    },
+    {
+      "from": "node_modules/react",
+      "specifier": "^1.1.0",
+      "to": "node_modules/loose-envify",
+      "type": "prod"
+    }
+  ]
+}"
+`;

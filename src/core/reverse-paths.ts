@@ -7,95 +7,90 @@ export function findReversePaths(
   packageName: string,
   options: FindReversePathsOptions = {}
 ): ReversePath[] {
-  const limit = options.maxPathsPerMatch ?? Number.POSITIVE_INFINITY;
+  const matches = graph.nodes
+    .filter((node) => node.name === packageName)
+    .sort((left, right) => compareStrings(left.id, right.id))
+    .map((node) => node.id);
+
+  return findReversePathsForNodeIds(graph, matches, {
+    ...options,
+    packageName,
+  });
+}
+
+export function findReversePathsForNodeIds(
+  graph: Pick<TracepackGraph, "edges" | "nodes" | "roots">,
+  matchIds: string[],
+  options: FindReversePathsOptions & { packageName?: string | undefined } = {}
+): ReversePath[] {
+  const maxPaths = options.maxPaths ?? Number.POSITIVE_INFINITY;
+  const maxPathsPerMatch = options.maxPathsPerMatch ?? Number.POSITIVE_INFINITY;
   const nodeMap = buildNodeMap(graph);
   const incoming = buildIncomingEdgeMap(graph);
   const roots = new Set(graph.roots);
-  const matches = graph.nodes
-    .filter((node) => node.name === packageName)
-    .sort((left, right) => compareStrings(left.id, right.id));
   const results: ReversePath[] = [];
+  const matches = [...new Set(matchIds)]
+    .filter((matchId) => nodeMap.has(matchId))
+    .sort(compareStrings);
+  const queue = matches.map((matchId) => ({
+    matchId,
+    nodeIds: [matchId],
+    packageName: options.packageName ?? nodeMap.get(matchId)?.name ?? matchId,
+  }));
+  const resultsPerMatch = new Map<string, number>();
+  const seenPathKeys = new Set<string>();
 
-  for (const match of matches) {
-    if (results.length >= limit) {
+  while (queue.length > 0 && results.length < maxPaths) {
+    const current = queue.shift();
+    if (!current) {
       break;
     }
 
-    if (roots.has(match.id)) {
-      results.push({
-        matchId: match.id,
-        nodeIds: [match.id],
-        packageName,
-      });
+    const currentId = current.nodeIds[0];
+    if (!currentId) {
       continue;
     }
 
-    const queue: string[][] = [[match.id]];
-    const seenDepth = new Map<string, number>([[match.id, 0]]);
-    const localResults: string[][] = [];
-    let shortestDepth: number | null = null;
-
-    while (queue.length > 0) {
-      const path = queue.shift();
-      if (!path) {
-        break;
-      }
-
-      const current = path[0];
-      if (!current) {
+    if (roots.has(currentId)) {
+      const matchCount = (resultsPerMatch.get(current.matchId) ?? 0) + 1;
+      if (matchCount > maxPathsPerMatch) {
         continue;
       }
 
-      const depth = path.length - 1;
-
-      if (shortestDepth !== null && depth >= shortestDepth) {
-        continue;
-      }
-
-      for (const edge of incoming.get(current) ?? []) {
-        const previousId = edge.from;
-
-        if (!nodeMap.has(previousId) || path.includes(previousId)) {
-          continue;
-        }
-
-        const nextPath = [previousId, ...path];
-        const nextDepth = nextPath.length - 1;
-
-        if (roots.has(previousId)) {
-          shortestDepth = shortestDepth ?? nextDepth;
-          if (nextDepth === shortestDepth) {
-            localResults.push(nextPath);
-          }
-          continue;
-        }
-
-        const bestDepth = seenDepth.get(previousId);
-        if (bestDepth !== undefined && bestDepth < nextDepth) {
-          continue;
-        }
-
-        seenDepth.set(previousId, nextDepth);
-        queue.push(nextPath);
-      }
+      resultsPerMatch.set(current.matchId, matchCount);
+      results.push(current);
+      continue;
     }
 
-    const uniquePaths = [...new Set(localResults.map((value) => value.join(">")))]
-      .sort(compareStrings)
-      .map((value) => value.split(">"));
+    if ((resultsPerMatch.get(current.matchId) ?? 0) >= maxPathsPerMatch) {
+      continue;
+    }
 
-    for (const nodeIds of uniquePaths) {
-      if (results.length >= limit) {
-        break;
+    for (const edge of incoming.get(currentId) ?? []) {
+      const previousId = edge.from;
+
+      if (!nodeMap.has(previousId) || current.nodeIds.includes(previousId)) {
+        continue;
       }
 
-      results.push({
-        matchId: match.id,
+      const nodeIds = [previousId, ...current.nodeIds];
+      const pathKey = `${current.matchId}:${nodeIds.join(">")}`;
+      if (seenPathKeys.has(pathKey)) {
+        continue;
+      }
+
+      seenPathKeys.add(pathKey);
+      queue.push({
+        ...current,
         nodeIds,
-        packageName,
       });
     }
   }
 
-  return results;
+  return results.sort(
+    (left, right) =>
+      left.nodeIds.length - right.nodeIds.length ||
+      compareStrings(left.nodeIds.join(">"), right.nodeIds.join(">")) ||
+      compareStrings(left.matchId, right.matchId)
+  );
 }

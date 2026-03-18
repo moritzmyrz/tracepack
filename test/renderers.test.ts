@@ -1,49 +1,45 @@
 import { describe, expect, it } from "vitest";
 import { buildGraph, toAscii, toDot, toJson } from "../src/index.js";
-import { fixturePath } from "./helpers.js";
+import { fixturePath, normalizeFixtureOutput } from "./helpers.js";
 
 describe("renderers", () => {
   it("renders readable ASCII output with duplicate summaries", async () => {
+    const cwd = fixturePath("lockfile-duplicates");
     const graph = await buildGraph({
-      cwd: fixturePath("lockfile-duplicates"),
+      cwd,
       source: "lockfile",
     });
 
-    const output = toAscii(graph);
+    expect(normalizeFixtureOutput(toAscii(graph), cwd)).toMatchSnapshot();
+  });
 
-    expect(output).toContain("Tracepack graph (lockfile)");
-    expect(output).toContain("alpha@1.0.0");
-    expect(output).toContain("Duplicate versions");
-    expect(output).toContain("shared: 1.0.0, 2.0.0");
+  it("renders reverse ASCII output with multiple parent chains", async () => {
+    const cwd = fixturePath("lockfile-hoisted-multipath");
+    const graph = await buildGraph({
+      cwd,
+      source: "lockfile",
+    });
+
+    expect(normalizeFixtureOutput(toAscii(graph, { reverse: "shared" }), cwd)).toMatchSnapshot();
   });
 
   it("renders stable JSON views for focused output", async () => {
+    const cwd = fixturePath("lockfile-basic");
     const graph = await buildGraph({
-      cwd: fixturePath("lockfile-basic"),
+      cwd,
       source: "lockfile",
     });
 
-    const payload = JSON.parse(toJson(graph, { focus: "react" }));
-
-    expect(payload.meta.focus).toBe("react");
-    expect(payload.roots).toEqual(["node_modules/react"]);
-    expect(payload.nodes.map((node: { name: string }) => node.name)).toEqual([
-      "js-tokens",
-      "loose-envify",
-      "react",
-    ]);
+    expect(normalizeFixtureOutput(toJson(graph, { focus: "react" }), cwd)).toMatchSnapshot();
   });
 
   it("renders Graphviz DOT output for reverse views", async () => {
+    const cwd = fixturePath("lockfile-hoisted-multipath");
     const graph = await buildGraph({
-      cwd: fixturePath("lockfile-basic"),
+      cwd,
       source: "lockfile",
     });
 
-    const output = toDot(graph, { reverse: "js-tokens" });
-
-    expect(output).toContain("digraph tracepack");
-    expect(output).toContain('"." -> "node_modules/react"');
-    expect(output).toContain('"node_modules/loose-envify" -> "node_modules/js-tokens"');
+    expect(normalizeFixtureOutput(toDot(graph, { reverse: "shared" }), cwd)).toMatchSnapshot();
   });
 });

@@ -87,16 +87,34 @@ describe("core investigation helpers", () => {
   it("groups duplicate versions by package name", () => {
     const duplicates = findDuplicates(createSyntheticGraph());
 
-    expect(duplicates).toEqual([
+    expect(duplicates).toMatchObject([
       {
         name: "shared",
+        occurrenceCount: 2,
+        versionCount: 2,
         versions: [
           {
             nodeIds: ["node_modules/alpha/node_modules/shared"],
+            occurrences: [
+              {
+                location: "node_modules/alpha/node_modules/shared",
+                nodeId: "node_modules/alpha/node_modules/shared",
+                parentNodeIds: ["node_modules/alpha"],
+                paths: [[".", "node_modules/alpha", "node_modules/alpha/node_modules/shared"]],
+              },
+            ],
             version: "1.0.0",
           },
           {
             nodeIds: ["node_modules/beta/node_modules/shared"],
+            occurrences: [
+              {
+                location: "node_modules/beta/node_modules/shared",
+                nodeId: "node_modules/beta/node_modules/shared",
+                parentNodeIds: ["node_modules/beta"],
+                paths: [[".", "node_modules/beta", "node_modules/beta/node_modules/shared"]],
+              },
+            ],
             version: "2.0.0",
           },
         ],
@@ -116,6 +134,101 @@ describe("core investigation helpers", () => {
       {
         matchId: "node_modules/beta/node_modules/shared",
         nodeIds: [".", "node_modules/beta", "node_modules/beta/node_modules/shared"],
+        packageName: "shared",
+      },
+    ]);
+  });
+
+  it("keeps alternative reverse parent chains when a package is reachable through multiple depths", () => {
+    const graph: TracepackGraph = {
+      edges: [
+        { from: ".", specifier: "^1.0.0", to: "node_modules/alpha", type: "prod" },
+        { from: ".", specifier: "^1.0.0", to: "node_modules/beta", type: "prod" },
+        {
+          from: "node_modules/alpha",
+          specifier: "^1.0.0",
+          to: "node_modules/shared",
+          type: "prod",
+        },
+        { from: "node_modules/beta", specifier: "^1.0.0", to: "node_modules/gamma", type: "prod" },
+        {
+          from: "node_modules/gamma",
+          specifier: "^1.0.0",
+          to: "node_modules/shared",
+          type: "prod",
+        },
+      ],
+      meta: {
+        cwd: "/tmp/tracepack",
+        cycleNodeIds: [],
+        cycles: [],
+        source: "lockfile",
+        warnings: [],
+      },
+      nodes: [
+        {
+          id: ".",
+          kind: "root",
+          location: "",
+          name: "multipath-app",
+          private: true,
+          source: "lockfile",
+          specifier: null,
+          version: "1.0.0",
+        },
+        {
+          id: "node_modules/alpha",
+          kind: "package",
+          location: "node_modules/alpha",
+          name: "alpha",
+          private: false,
+          source: "lockfile",
+          specifier: null,
+          version: "1.0.0",
+        },
+        {
+          id: "node_modules/beta",
+          kind: "package",
+          location: "node_modules/beta",
+          name: "beta",
+          private: false,
+          source: "lockfile",
+          specifier: null,
+          version: "1.0.0",
+        },
+        {
+          id: "node_modules/gamma",
+          kind: "package",
+          location: "node_modules/gamma",
+          name: "gamma",
+          private: false,
+          source: "lockfile",
+          specifier: null,
+          version: "1.0.0",
+        },
+        {
+          id: "node_modules/shared",
+          kind: "package",
+          location: "node_modules/shared",
+          name: "shared",
+          private: false,
+          source: "lockfile",
+          specifier: null,
+          version: "1.0.0",
+        },
+      ],
+      roots: ["."],
+    };
+
+    expect(findReversePaths(graph, "shared")).toEqual([
+      {
+        matchId: "node_modules/shared",
+        nodeIds: [".", "node_modules/alpha", "node_modules/shared"],
+        packageName: "shared",
+      },
+      {
+        matchId: "node_modules/shared",
+        nodeIds: [".", "node_modules/beta", "node_modules/gamma", "node_modules/shared"],
         packageName: "shared",
       },
     ]);
@@ -172,6 +285,7 @@ describe("core investigation helpers", () => {
 
     const payload = JSON.parse(toJson(graph));
 
+    expect(payload.schemaVersion).toBe(1);
     expect(payload.meta.cycleNodeIds).toEqual(["node_modules/a", "node_modules/b"]);
     expect(payload.meta.cycles).toEqual([["node_modules/a", "node_modules/b"]]);
   });

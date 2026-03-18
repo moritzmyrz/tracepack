@@ -1,0 +1,226 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CLI > prints DOT output 1`] = `
+"digraph tracepack {
+  rankdir="LR";
+  "." [label="basic-app@1.0.0\\n[root]", shape="box"];
+  "node_modules/js-tokens" [label="js-tokens@4.0.0", shape="ellipse"];
+  "node_modules/loose-envify" [label="loose-envify@1.4.0", shape="ellipse"];
+  "node_modules/react" [label="react@18.3.1", shape="ellipse"];
+  "." -> "node_modules/react" [label="prod: 18.3.1"];
+  "node_modules/loose-envify" -> "node_modules/js-tokens" [label="prod: ^4.0.0"];
+  "node_modules/react" -> "node_modules/loose-envify" [label="prod: ^1.1.0"];
+}
+"
+`;
+
+exports[`CLI > prints JSON output 1`] = `
+"{
+  "kind": "graph",
+  "schemaVersion": 1,
+  "meta": {
+    "cwd": "<cwd>",
+    "cycleNodeIds": [],
+    "cycles": [],
+    "omittedTypes": [],
+    "source": "lockfile",
+    "warnings": []
+  },
+  "roots": [
+    "."
+  ],
+  "nodes": [
+    {
+      "id": ".",
+      "kind": "root",
+      "location": "",
+      "name": "basic-app",
+      "private": true,
+      "source": "lockfile",
+      "specifier": null,
+      "version": "1.0.0"
+    },
+    {
+      "id": "node_modules/js-tokens",
+      "kind": "package",
+      "location": "node_modules/js-tokens",
+      "name": "js-tokens",
+      "private": false,
+      "source": "lockfile",
+      "specifier": null,
+      "version": "4.0.0"
+    },
+    {
+      "id": "node_modules/loose-envify",
+      "kind": "package",
+      "location": "node_modules/loose-envify",
+      "name": "loose-envify",
+      "private": false,
+      "source": "lockfile",
+      "specifier": null,
+      "version": "1.4.0"
+    },
+    {
+      "id": "node_modules/react",
+      "kind": "package",
+      "location": "node_modules/react",
+      "name": "react",
+      "private": false,
+      "source": "lockfile",
+      "specifier": null,
+      "version": "18.3.1"
+    }
+  ],
+  "edges": [
+    {
+      "from": ".",
+      "specifier": "18.3.1",
+      "to": "node_modules/react",
+      "type": "prod"
+    },
+    {
+      "from": "node_modules/loose-envify",
+      "specifier": "^4.0.0",
+      "to": "node_modules/js-tokens",
+      "type": "prod"
+    },
+    {
+      "from": "node_modules/react",
+      "specifier": "^1.1.0",
+      "to": "node_modules/loose-envify",
+      "type": "prod"
+    }
+  ]
+}
+"
+`;
+
+exports[`CLI > prints duplicate reports and returns a CI-friendly exit code 1`] = `
+"Duplicate versions
+
+- shared (2 versions, 2 installs)
+  - 1.0.0 (1 install)
+    - at node_modules/alpha/node_modules/shared
+      parents: alpha@1.0.0
+      via: duplicate-app@1.0.0 [root] > alpha@1.0.0 > shared@1.0.0
+  - 2.0.0 (1 install)
+    - at node_modules/beta/node_modules/shared
+      parents: beta@1.0.0
+      via: duplicate-app@1.0.0 [root] > beta@1.0.0 > shared@2.0.0
+"
+`;
+
+exports[`CLI > prints helpful not-found-style errors when a package is omitted by filters 1`] = `
+"Tracepack error: Package "shared" exists in the dependency graph, but every matching node was omitted by --omit dev.
+"
+`;
+
+exports[`CLI > prints helpful runtime errors 1`] = `
+"Tracepack error: Tracepack supports package-lock.json v2 and v3.
+"
+`;
+
+exports[`CLI > prints reverse traces for packages with multiple matches 1`] = `
+"Tracepack reverse view for "shared" (lockfile)
+matches: 2 | versions: 1.0.0, 2.0.0 | paths: 2
+
+duplicate-app@1.0.0 [root]
+├─ alpha@1.0.0
+│  └─ shared@1.0.0 [duplicate versions]
+└─ beta@1.0.0
+   └─ shared@2.0.0 [duplicate versions]
+
+Duplicate versions
+- shared: 1.0.0 (1), 2.0.0 (1)
+"
+`;
+
+exports[`CLI > prints reverse traces with deeper alternative parent chains 1`] = `
+"Tracepack reverse view for "shared" (lockfile)
+matches: 1 | versions: 1.0.0 | paths: 2
+
+hoisted-multipath-app@1.0.0 [root]
+├─ alpha@1.0.0
+│  └─ shared@1.0.0
+└─ beta@1.0.0
+   └─ gamma@1.0.0
+      └─ shared@1.0.0 [seen]
+"
+`;
+
+exports[`CLI > prints stable duplicate JSON reports 1`] = `
+"{
+  "kind": "duplicates",
+  "schemaVersion": 1,
+  "meta": {
+    "cwd": "<cwd>",
+    "pathLimitPerOccurrence": 4,
+    "source": "lockfile",
+    "warnings": []
+  },
+  "duplicates": [
+    {
+      "name": "shared",
+      "occurrenceCount": 2,
+      "versionCount": 2,
+      "versions": [
+        {
+          "nodeIds": [
+            "node_modules/alpha/node_modules/shared"
+          ],
+          "occurrences": [
+            {
+              "location": "node_modules/alpha/node_modules/shared",
+              "nodeId": "node_modules/alpha/node_modules/shared",
+              "parentNodeIds": [
+                "node_modules/alpha"
+              ],
+              "paths": [
+                [
+                  ".",
+                  "node_modules/alpha",
+                  "node_modules/alpha/node_modules/shared"
+                ]
+              ]
+            }
+          ],
+          "version": "1.0.0"
+        },
+        {
+          "nodeIds": [
+            "node_modules/beta/node_modules/shared"
+          ],
+          "occurrences": [
+            {
+              "location": "node_modules/beta/node_modules/shared",
+              "nodeId": "node_modules/beta/node_modules/shared",
+              "parentNodeIds": [
+                "node_modules/beta"
+              ],
+              "paths": [
+                [
+                  ".",
+                  "node_modules/beta",
+                  "node_modules/beta/node_modules/shared"
+                ]
+              ]
+            }
+          ],
+          "version": "2.0.0"
+        }
+      ]
+    }
+  ]
+}
+"
+`;
+
+exports[`CLI > prints the default ASCII graph 1`] = `
+"Tracepack graph (lockfile)
+
+basic-app@1.0.0 [root]
+└─ react@18.3.1
+   └─ loose-envify@1.4.0
+      └─ js-tokens@4.0.0
+"
+`;

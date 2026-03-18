@@ -42,7 +42,7 @@ export async function resolveLockfileGraph(cwd: string): Promise<TracepackGraph>
   if (lockfile.lockfileVersion === undefined || lockfile.lockfileVersion < 2) {
     throw new TracepackError(
       "TRACEPACK_UNSUPPORTED_LOCKFILE",
-      "Tracepack supports package-lock.json v2 and v3 in v0.1.0."
+      "Tracepack supports package-lock.json v2 and v3."
     );
   }
 

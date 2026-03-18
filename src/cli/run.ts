@@ -2,14 +2,17 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { buildGraph } from "../core/build-graph.js";
 import { findDuplicates } from "../core/duplicates.js";
+import { buildNodeMap } from "../core/graph-utils.js";
 import type { DependencyType, RenderOptions, TracepackSource } from "../core/types.js";
 import { toAscii } from "../renderers/ascii.js";
 import { toDot } from "../renderers/dot.js";
-import { toJson } from "../renderers/json.js";
+import { createDuplicateJsonReport, toJson } from "../renderers/json.js";
 import { TracepackError } from "../utils/errors.js";
 import { compareStrings, uniqueSorted } from "../utils/sort.js";
 import { TRACEPACK_VERSION } from "../version.js";
 import { formatHelp } from "./help.js";
+
+const DUPLICATE_PATH_LIMIT = 4;
 
 export interface CliRuntime {
   cwd: () => string;
@@ -43,7 +46,9 @@ export async function runCli(
       cwd,
       source: options.source,
     });
-    const duplicates = findDuplicates(graph);
+    const duplicates = findDuplicates(graph, {
+      pathLimitPerOccurrence: DUPLICATE_PATH_LIMIT,
+    });
 
     if ((options.duplicates || options.checkDuplicates) && options.dot) {
       throw new TracepackError(
@@ -61,8 +66,12 @@ export async function runCli(
 
     if (options.duplicates || options.checkDuplicates) {
       const duplicateOutput = options.json
-        ? JSON.stringify({ duplicates }, null, 2)
-        : formatDuplicateReport(duplicates);
+        ? JSON.stringify(
+            createDuplicateJsonReport(graph, duplicates, DUPLICATE_PATH_LIMIT),
+            null,
+            2
+          )
+        : formatDuplicateReport(graph, duplicates);
       runtime.stdout(`${duplicateOutput}\n`);
 
       if (options.checkDuplicates && duplicates.length > 0) {
@@ -241,21 +250,82 @@ function parseOmit(values: string[]): DependencyType[] {
   return uniqueSorted(omitValues) as DependencyType[];
 }
 
-function formatDuplicateReport(duplicates: ReturnType<typeof findDuplicates>): string {
+function formatDuplicateReport(
+  graph: Awaited<ReturnType<typeof buildGraph>>,
+  duplicates: ReturnType<typeof findDuplicates>
+): string {
   if (duplicates.length === 0) {
     return "No duplicate versions found.";
   }
 
+  const nodeMap = buildNodeMap(graph);
   const lines = ["Duplicate versions"];
 
   for (const duplicate of [...duplicates].sort((left, right) =>
     compareStrings(left.name, right.name)
   )) {
-    const versions = duplicate.versions
-      .map((version) => `${version.version} (${version.nodeIds.length})`)
-      .join(", ");
-    lines.push(`- ${duplicate.name}: ${versions}`);
+    lines.push("");
+    lines.push(
+      `- ${duplicate.name} (${duplicate.versionCount} version${duplicate.versionCount === 1 ? "" : "s"}, ${duplicate.occurrenceCount} install${duplicate.occurrenceCount === 1 ? "" : "s"})`
+    );
+
+    for (const version of duplicate.versions) {
+      lines.push(
+        `  - ${version.version} (${version.occurrences.length} install${version.occurrences.length === 1 ? "" : "s"})`
+      );
+
+      for (const occurrence of version.occurrences) {
+        lines.push(`    - at ${occurrence.location || "."}`);
+
+        if (occurrence.parentNodeIds.length > 0) {
+          lines.push(
+            `      parents: ${occurrence.parentNodeIds
+              .map((parentNodeId) => formatNodeLabel(nodeMap.get(parentNodeId)))
+              .join(", ")}`
+          );
+        }
+
+        if (occurrence.paths.length === 0) {
+          lines.push("      via: (no root path found)");
+          continue;
+        }
+
+        occurrence.paths.forEach((pathNodeIds, index) => {
+          const prefix = index === 0 ? "via" : "via alt";
+          lines.push(`      ${prefix}: ${formatPath(pathNodeIds, nodeMap)}`);
+        });
+      }
+    }
   }
 
   return lines.join("\n");
+}
+
+function formatPath(nodeIds: string[], nodeMap: ReturnType<typeof buildNodeMap>): string {
+  return nodeIds.map((nodeId) => formatNodeLabel(nodeMap.get(nodeId))).join(" > ");
+}
+
+function formatNodeLabel(
+  node: ReturnType<typeof buildNodeMap> extends Map<string, infer Node> ? Node | undefined : never
+): string {
+  if (!node) {
+    return "(unknown)";
+  }
+
+  const versionOrSpecifier = node.version ?? node.specifier;
+  const baseLabel = versionOrSpecifier ? `${node.name}@${versionOrSpecifier}` : node.name;
+
+  if (node.kind === "root") {
+    return `${baseLabel} [root]`;
+  }
+
+  if (node.kind === "workspace") {
+    return `${baseLabel} [workspace:${node.location || "."}]`;
+  }
+
+  if (node.kind === "declared") {
+    return `${baseLabel} [declared]`;
+  }
+
+  return baseLabel;
 }

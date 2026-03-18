@@ -20,6 +20,10 @@ export function toAscii(graph: TracepackGraph, options: RenderOptions = {}): str
   const duplicateNames = new Set(findDuplicates(view).map((group) => group.name));
 
   lines.push(formatHeader(view));
+  const selectionSummary = formatSelectionSummary(view);
+  if (selectionSummary) {
+    lines.push(selectionSummary);
+  }
   lines.push("");
 
   if (view.roots.length === 0) {
@@ -39,6 +43,7 @@ export function toAscii(graph: TracepackGraph, options: RenderOptions = {}): str
         nodeMap,
         outgoing,
         parentPath: new Set<string>(),
+        showConnector: false,
       });
     });
   }
@@ -48,7 +53,9 @@ export function toAscii(graph: TracepackGraph, options: RenderOptions = {}): str
     lines.push("");
     lines.push("Duplicate versions");
     for (const duplicate of duplicates) {
-      const versions = duplicate.versions.map((version) => version.version).join(", ");
+      const versions = duplicate.versions
+        .map((version) => `${version.version} (${version.nodeIds.length})`)
+        .join(", ");
       lines.push(`- ${duplicate.name}: ${versions}`);
     }
   }
@@ -56,7 +63,7 @@ export function toAscii(graph: TracepackGraph, options: RenderOptions = {}): str
   if (view.meta.truncatedReversePaths) {
     lines.push("");
     lines.push(
-      `Reverse paths truncated: showing ${view.meta.truncatedReversePaths.shown} of ${view.meta.truncatedReversePaths.total} shortest paths.`
+      `Reverse paths truncated: showing the first ${view.meta.truncatedReversePaths.shown} paths.`
     );
   }
 
@@ -87,6 +94,27 @@ function formatHeader(view: TracepackGraphView): string {
   return `Tracepack graph (${view.meta.source})`;
 }
 
+function formatSelectionSummary(view: TracepackGraphView): string | null {
+  const summary = view.meta.selectionSummary;
+  if (!summary || (!view.meta.focus && !view.meta.reverse)) {
+    return null;
+  }
+
+  const details = [`matches: ${summary.matchCount}`];
+  if (summary.matchedVersions.length > 0) {
+    details.push(`versions: ${summary.matchedVersions.join(", ")}`);
+  }
+  if (view.meta.reverse && view.meta.displayedReversePathCount !== undefined) {
+    const suffix = view.meta.truncatedReversePaths?.hasMore ? "+" : "";
+    details.push(`paths: ${view.meta.displayedReversePathCount}${suffix}`);
+  }
+  if (summary.omittedMatchCount > 0) {
+    details.push(`omitted by filters: ${summary.omittedMatchCount}`);
+  }
+
+  return details.join(" | ");
+}
+
 interface RenderTreeOptions {
   depthPrefix: string;
   duplicateNames: Set<string>;
@@ -97,6 +125,7 @@ interface RenderTreeOptions {
   nodeMap: Map<string, TracepackNode>;
   outgoing: ReturnType<typeof buildOutgoingEdgeMap>;
   parentPath: Set<string>;
+  showConnector: boolean;
 }
 
 function renderTree(options: RenderTreeOptions): void {
@@ -105,13 +134,13 @@ function renderTree(options: RenderTreeOptions): void {
     return;
   }
 
-  const connector = options.depthPrefix ? (options.isLast ? "└─ " : "├─ ") : "";
+  const connector = options.showConnector ? (options.isLast ? "└─ " : "├─ ") : "";
   options.lines.push(
     `${options.depthPrefix}${connector}${formatNodeLabel(node, options.duplicateNames)}`
   );
 
   const nextPrefix =
-    options.depthPrefix + (options.depthPrefix ? (options.isLast ? "   " : "│  ") : "");
+    options.depthPrefix + (options.showConnector ? (options.isLast ? "   " : "│  ") : "");
   const nextPath = new Set(options.parentPath);
   nextPath.add(node.id);
   options.expanded.add(node.id);
@@ -157,6 +186,7 @@ function renderTree(options: RenderTreeOptions): void {
       nodeMap: options.nodeMap,
       outgoing: options.outgoing,
       parentPath: nextPath,
+      showConnector: true,
     });
   });
 }

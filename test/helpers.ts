@@ -9,6 +9,10 @@ export function fixturePath(name: string): string {
   return path.join(__dirname, "fixtures", name);
 }
 
+export function normalizeFixtureOutput(output: string, cwd: string): string {
+  return output.replaceAll(cwd, "<cwd>").replaceAll("\r\n", "\n");
+}
+
 export function createMemoryRuntime(cwd: string): {
   readStderr: () => string;
   readStdout: () => string;
