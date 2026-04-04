@@ -1,23 +1,48 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { buildGraph } from "../core/build-graph.js";
-import { findDuplicates } from "../core/duplicates.js";
-import { buildNodeMap } from "../core/graph-utils.js";
+import { createDuplicateReport } from "../core/duplicate-report.js";
+import { explainPackage } from "../core/explain.js";
 import type { DependencyType, RenderOptions, TracepackSource } from "../core/types.js";
 import { toAscii } from "../renderers/ascii.js";
 import { toDot } from "../renderers/dot.js";
-import { createDuplicateJsonReport, toJson } from "../renderers/json.js";
+import { formatDuplicateReport as formatDuplicateReportText } from "../renderers/duplicates.js";
+import { duplicateReportToJson } from "../renderers/duplicates.js";
+import { explainReportToJson, formatExplainReport } from "../renderers/explain.js";
+import { toJson } from "../renderers/json.js";
 import { TracepackError } from "../utils/errors.js";
-import { compareStrings, uniqueSorted } from "../utils/sort.js";
+import { uniqueSorted } from "../utils/sort.js";
 import { TRACEPACK_VERSION } from "../version.js";
 import { formatHelp } from "./help.js";
 
-const DUPLICATE_PATH_LIMIT = 4;
+const DEFAULT_DUPLICATE_PATH_LIMIT = 2;
+const DEFAULT_EXPLAIN_MAX_PATHS = 20;
 
 export interface CliRuntime {
   cwd: () => string;
   stderr: (output: string) => void;
   stdout: (output: string) => void;
+}
+
+type CliMode = "duplicates" | "explain" | "graph";
+
+interface ParsedCliOptions {
+  checkDuplicates: boolean;
+  cwd?: string | undefined;
+  dot: boolean;
+  duplicates: boolean;
+  focus?: string | undefined;
+  help: boolean;
+  json: boolean;
+  maxDepth?: number | undefined;
+  maxPaths?: number | undefined;
+  mode: CliMode;
+  omit: DependencyType[];
+  reverse?: string | undefined;
+  source: TracepackSource;
+  version: boolean;
+  workspace?: string | undefined;
+  explainPackage?: string | undefined;
 }
 
 export async function runCli(
@@ -45,36 +70,28 @@ export async function runCli(
     const graph = await buildGraph({
       cwd,
       source: options.source,
-    });
-    const duplicates = findDuplicates(graph, {
-      pathLimitPerOccurrence: DUPLICATE_PATH_LIMIT,
+      workspace: options.workspace,
     });
 
-    if ((options.duplicates || options.checkDuplicates) && options.dot) {
-      throw new TracepackError(
-        "TRACEPACK_USAGE",
-        "Duplicate reports are text or JSON outputs. --dot cannot be combined with --duplicates or --check-duplicates."
+    if (options.mode === "explain") {
+      const report = explainPackage(graph, options.explainPackage ?? "", {
+        maxPaths: options.maxPaths ?? DEFAULT_EXPLAIN_MAX_PATHS,
+      });
+      runtime.stdout(
+        `${options.json ? explainReportToJson(report) : formatExplainReport(report)}\n`
       );
+      return 0;
     }
 
-    if ((options.duplicates || options.checkDuplicates) && (options.focus || options.reverse)) {
-      throw new TracepackError(
-        "TRACEPACK_USAGE",
-        "Duplicate reports do not combine with --focus or --reverse in v0.1.0."
+    if (options.mode === "duplicates") {
+      const report = createDuplicateReport(graph, {
+        pathLimitPerVersion: DEFAULT_DUPLICATE_PATH_LIMIT,
+      });
+      runtime.stdout(
+        `${options.json ? duplicateReportToJson(report) : formatDuplicateReportText(report)}\n`
       );
-    }
 
-    if (options.duplicates || options.checkDuplicates) {
-      const duplicateOutput = options.json
-        ? JSON.stringify(
-            createDuplicateJsonReport(graph, duplicates, DUPLICATE_PATH_LIMIT),
-            null,
-            2
-          )
-        : formatDuplicateReport(graph, duplicates);
-      runtime.stdout(`${duplicateOutput}\n`);
-
-      if (options.checkDuplicates && duplicates.length > 0) {
+      if (options.checkDuplicates && report.packages.length > 0) {
         return 2;
       }
 
@@ -86,6 +103,8 @@ export async function runCli(
       maxDepth: options.maxDepth,
       omit: options.omit,
       reverse: options.reverse,
+      reversePathLimit: options.maxPaths,
+      workspace: options.workspace,
     };
 
     const output = options.dot
@@ -103,24 +122,9 @@ export async function runCli(
   }
 }
 
-interface ParsedCliOptions {
-  checkDuplicates: boolean;
-  cwd?: string | undefined;
-  dot: boolean;
-  duplicates: boolean;
-  focus?: string | undefined;
-  help: boolean;
-  json: boolean;
-  maxDepth?: number | undefined;
-  omit: DependencyType[];
-  reverse?: string | undefined;
-  source: TracepackSource;
-  version: boolean;
-}
-
 function parseCliArguments(argv: string[]): ParsedCliOptions {
-  const { values } = parseArgs({
-    allowPositionals: false,
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
     args: argv,
     options: {
       "check-duplicates": {
@@ -148,6 +152,9 @@ function parseCliArguments(argv: string[]): ParsedCliOptions {
       "max-depth": {
         type: "string",
       },
+      "max-paths": {
+        type: "string",
+      },
       omit: {
         multiple: true,
         type: "string",
@@ -162,9 +169,19 @@ function parseCliArguments(argv: string[]): ParsedCliOptions {
         short: "v",
         type: "boolean",
       },
+      workspace: {
+        type: "string",
+      },
     },
     strict: true,
   });
+
+  const explainPackage = parseExplainPositionals(positionals);
+  const mode = explainPackage
+    ? "explain"
+    : values.duplicates || values["check-duplicates"]
+      ? "duplicates"
+      : "graph";
 
   if (values.json && values.dot) {
     throw new TracepackError("TRACEPACK_USAGE", "Choose either --json or --dot, not both.");
@@ -174,6 +191,38 @@ function parseCliArguments(argv: string[]): ParsedCliOptions {
     throw new TracepackError("TRACEPACK_USAGE", "Choose either --focus or --reverse, not both.");
   }
 
+  if (mode === "explain") {
+    if (values.dot) {
+      throw new TracepackError(
+        "TRACEPACK_USAGE",
+        "Explain reports support text or JSON output. --dot cannot be combined with `tracepack explain`."
+      );
+    }
+
+    if (values.focus || values.reverse || values.duplicates || values["check-duplicates"]) {
+      throw new TracepackError(
+        "TRACEPACK_USAGE",
+        "`tracepack explain <package>` is a dedicated command and does not combine with --focus, --reverse, or duplicate-report flags."
+      );
+    }
+  }
+
+  if (mode === "duplicates") {
+    if (values.dot) {
+      throw new TracepackError(
+        "TRACEPACK_USAGE",
+        "Duplicate reports are text or JSON outputs. --dot cannot be combined with --duplicates or --check-duplicates."
+      );
+    }
+
+    if (values.focus || values.reverse) {
+      throw new TracepackError(
+        "TRACEPACK_USAGE",
+        "Duplicate reports do not combine with --focus or --reverse."
+      );
+    }
+  }
+
   const source = parseSource(values.source);
 
   return {
@@ -181,15 +230,45 @@ function parseCliArguments(argv: string[]): ParsedCliOptions {
     cwd: values.cwd,
     dot: values.dot ?? false,
     duplicates: values.duplicates ?? false,
+    explainPackage,
     focus: values.focus,
     help: values.help ?? false,
     json: values.json ?? false,
     maxDepth: parseMaxDepth(values["max-depth"]),
+    maxPaths: parseMaxPaths(values["max-paths"]),
+    mode,
     omit: parseOmit(values.omit ?? []),
     reverse: values.reverse,
     source,
     version: values.version ?? false,
+    workspace: values.workspace,
   };
+}
+
+function parseExplainPositionals(positionals: string[]): string | undefined {
+  if (positionals.length === 0) {
+    return undefined;
+  }
+
+  if (positionals[0] !== "explain") {
+    throw new TracepackError(
+      "TRACEPACK_USAGE",
+      `Unsupported positional argument "${positionals[0]}". Did you mean \`tracepack explain <package>\`?`
+    );
+  }
+
+  if (!positionals[1]) {
+    throw new TracepackError("TRACEPACK_USAGE", "Usage: tracepack explain <package> [options]");
+  }
+
+  if (positionals.length > 2) {
+    throw new TracepackError(
+      "TRACEPACK_USAGE",
+      `Unexpected extra positional arguments: ${positionals.slice(2).join(", ")}.`
+    );
+  }
+
+  return positionals[1];
 }
 
 function parseSource(source: string | undefined): TracepackSource {
@@ -228,6 +307,22 @@ function parseMaxDepth(rawValue: string | undefined): number | undefined {
   return parsed;
 }
 
+function parseMaxPaths(rawValue: string | undefined): number | undefined {
+  if (rawValue === undefined) {
+    return undefined;
+  }
+
+  const parsed = Number.parseInt(rawValue, 10);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new TracepackError(
+      "TRACEPACK_USAGE",
+      `Invalid --max-paths value "${rawValue}". Expected a positive integer.`
+    );
+  }
+
+  return parsed;
+}
+
 function parseOmit(values: string[]): DependencyType[] {
   if (values.length === 0) {
     return [];
@@ -248,84 +343,4 @@ function parseOmit(values: string[]): DependencyType[] {
   }
 
   return uniqueSorted(omitValues) as DependencyType[];
-}
-
-function formatDuplicateReport(
-  graph: Awaited<ReturnType<typeof buildGraph>>,
-  duplicates: ReturnType<typeof findDuplicates>
-): string {
-  if (duplicates.length === 0) {
-    return "No duplicate versions found.";
-  }
-
-  const nodeMap = buildNodeMap(graph);
-  const lines = ["Duplicate versions"];
-
-  for (const duplicate of [...duplicates].sort((left, right) =>
-    compareStrings(left.name, right.name)
-  )) {
-    lines.push("");
-    lines.push(
-      `- ${duplicate.name} (${duplicate.versionCount} version${duplicate.versionCount === 1 ? "" : "s"}, ${duplicate.occurrenceCount} install${duplicate.occurrenceCount === 1 ? "" : "s"})`
-    );
-
-    for (const version of duplicate.versions) {
-      lines.push(
-        `  - ${version.version} (${version.occurrences.length} install${version.occurrences.length === 1 ? "" : "s"})`
-      );
-
-      for (const occurrence of version.occurrences) {
-        lines.push(`    - at ${occurrence.location || "."}`);
-
-        if (occurrence.parentNodeIds.length > 0) {
-          lines.push(
-            `      parents: ${occurrence.parentNodeIds
-              .map((parentNodeId) => formatNodeLabel(nodeMap.get(parentNodeId)))
-              .join(", ")}`
-          );
-        }
-
-        if (occurrence.paths.length === 0) {
-          lines.push("      via: (no root path found)");
-          continue;
-        }
-
-        occurrence.paths.forEach((pathNodeIds, index) => {
-          const prefix = index === 0 ? "via" : "via alt";
-          lines.push(`      ${prefix}: ${formatPath(pathNodeIds, nodeMap)}`);
-        });
-      }
-    }
-  }
-
-  return lines.join("\n");
-}
-
-function formatPath(nodeIds: string[], nodeMap: ReturnType<typeof buildNodeMap>): string {
-  return nodeIds.map((nodeId) => formatNodeLabel(nodeMap.get(nodeId))).join(" > ");
-}
-
-function formatNodeLabel(
-  node: ReturnType<typeof buildNodeMap> extends Map<string, infer Node> ? Node | undefined : never
-): string {
-  if (!node) {
-    return "(unknown)";
-  }
-
-  const versionOrSpecifier = node.version ?? node.specifier;
-  const baseLabel = versionOrSpecifier ? `${node.name}@${versionOrSpecifier}` : node.name;
-
-  if (node.kind === "root") {
-    return `${baseLabel} [root]`;
-  }
-
-  if (node.kind === "workspace") {
-    return `${baseLabel} [workspace:${node.location || "."}]`;
-  }
-
-  if (node.kind === "declared") {
-    return `${baseLabel} [declared]`;
-  }
-
-  return baseLabel;
 }

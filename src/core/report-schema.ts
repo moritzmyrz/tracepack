@@ -1,0 +1,1 @@
+export const TRACEPACK_REPORT_SCHEMA_VERSION = 2;

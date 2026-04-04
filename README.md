@@ -28,12 +28,13 @@ In short: Tracepack is built for investigation, not just visualization.
 Tracepack deliberately focuses on a narrower, more opinionated slice of the problem:
 
 - npm-first, with lockfile-first source selection
-- reverse path tracing as a first-class capability
-- duplicate-version reporting as a practical investigation and CI feature
+- explain-style investigation as a first-class capability
+- reverse path tracing and workspace scoping for monorepos
+- duplicate-version reporting that is practical in terminals and CI
 - one normalized graph model shared by the library API, CLI, and renderers
 - plain output that degrades gracefully in large repos
 
-It does not try to support every package manager, every policy engine, or every visualization mode in v0.1.0.
+It does not try to support every package manager, every policy engine, or every visualization mode in v0.1.x.
 
 ## Install
 
@@ -51,16 +52,20 @@ npx tracepack
 
 ```bash
 tracepack [options]
+tracepack explain <package> [options]
 ```
 
 Core options:
 
 - `--json` output stable JSON
 - `--dot` output Graphviz DOT
+- `tracepack explain <pkg>` show an explain-style investigation report
 - `--focus <pkg>` show the forward subgraph starting at a package
 - `--reverse <pkg>` explain why a package is present
 - `--max-depth <n>` limit rendered depth
+- `--max-paths <n>` limit reverse or explain paths
 - `--omit <dev|peer|optional>` omit dependency edge types
+- `--workspace <name>` scope the investigation to one workspace
 - `--source <auto|lockfile|installed|manifest>` choose the npm data source
 - `--duplicates` report duplicate versions
 - `--check-duplicates` exit with code `2` when duplicates are found
@@ -74,11 +79,16 @@ Examples:
 tracepack
 tracepack --json
 tracepack --dot
+tracepack explain esbuild
+tracepack explain postcss --workspace web
 tracepack --focus react
 tracepack --reverse esbuild
+tracepack --workspace web-app --json
+tracepack --max-paths 10 --reverse esbuild
 tracepack --max-depth 3
 tracepack --omit dev
 tracepack --duplicates
+tracepack --duplicates --workspace web-app
 tracepack --check-duplicates
 ```
 
@@ -126,6 +136,42 @@ app@1.0.0 [root]
    └─ esbuild@0.21.5 [seen]
 ```
 
+Explain mode:
+
+```text
+Tracepack explain for "postcss" (lockfile)
+Scope: workspace web-app (packages/web)
+
+Package summary
+- matches: 2
+- versions: 8.4.31 (1), 8.4.35 (1)
+- duplicate status: multiple versions found
+- dependency edge types: prod
+- reverse paths shown: 2
+
+Introduced by
+- web-app@1.0.0 [workspace:packages/web] (2 paths)
+
+Reverse paths
+1. web-app@1.0.0 [workspace:packages/web] --prod:^5.4.0--> vite@5.4.2 --prod:^8.4.35--> postcss@8.4.35
+2. web-app@1.0.0 [workspace:packages/web] --prod:file:packages/shared--> shared-ui@1.0.0 [workspace:packages/shared] --prod:^8.4.31--> postcss@8.4.31
+```
+
+Duplicate diagnostics:
+
+```text
+Duplicate versions
+Scope: workspace web-app (packages/web)
+
+- postcss (2 versions, 2 occurrences)
+  - 8.4.31 (1 occurrence)
+    introduced by: web-app@1.0.0 [workspace:packages/web]
+    representative path: web-app@1.0.0 [workspace:packages/web] --prod:file:packages/shared--> shared-ui@1.0.0 [workspace:packages/shared] --prod:^8.4.31--> postcss@8.4.31
+  - 8.4.35 (1 occurrence)
+    introduced by: web-app@1.0.0 [workspace:packages/web]
+    representative path: web-app@1.0.0 [workspace:packages/web] --prod:^5.4.0--> vite@5.4.2 --prod:^8.4.35--> postcss@8.4.35
+```
+
 DOT output is designed to work cleanly with Graphviz and other tooling:
 
 ```bash
@@ -138,8 +184,12 @@ dot -Tsvg graph.dot -o graph.svg
 ```ts
 import {
   buildGraph,
+  createDuplicateReport,
+  explainPackage,
   findDuplicates,
   findReversePaths,
+  formatDuplicateReport,
+  formatExplainReport,
   toAscii,
   toDot,
   toJson
@@ -147,10 +197,13 @@ import {
 
 const graph = await buildGraph({
   cwd: process.cwd(),
-  source: "auto"
+  source: "auto",
+  workspace: "web-app"
 });
 
 console.log(toAscii(graph, { reverse: "esbuild" }));
+console.log(formatExplainReport(explainPackage(graph, "postcss")));
+console.log(formatDuplicateReport(createDuplicateReport(graph)));
 console.log(findDuplicates(graph));
 console.log(findReversePaths(graph, "react"));
 console.log(toJson(graph));
@@ -160,8 +213,12 @@ console.log(toDot(graph));
 Public API:
 
 - `buildGraph(options)`
+- `explainPackage(graph, packageName, options?)`
+- `createDuplicateReport(graph, options?)`
 - `findDuplicates(graph)`
 - `findReversePaths(graph, packageName, options?)`
+- `formatExplainReport(report)`
+- `formatDuplicateReport(report)`
 - `toAscii(graph, options?)`
 - `toJson(graph, options?)`
 - `toDot(graph, options?)`
@@ -173,11 +230,12 @@ Tracepack is designed to be useful outside interactive terminals.
 - JSON output is stable, deterministic, and tagged with `schemaVersion` and `kind`
 - `--check-duplicates` returns exit code `2` when duplicate versions are found
 - plain text output avoids terminal-only formatting assumptions
-- duplicate JSON reports include concrete install locations, parent ids, and root-to-package paths
+- explain and duplicate JSON reports include scope and path metadata without exposing raw internal graph state
 
 Example:
 
 ```bash
+tracepack explain esbuild --json > tracepack-explain.json
 tracepack --check-duplicates
 tracepack --json > tracepack-report.json
 tracepack --duplicates --json > tracepack-duplicates.json
@@ -185,16 +243,17 @@ tracepack --duplicates --json > tracepack-duplicates.json
 
 ## JSON Schema
 
-Tracepack ships a stable JSON schema for both graph and duplicate reports at
+Tracepack ships a stable JSON schema for graph, explain, and duplicate reports at
 [`schemas/tracepack-output.schema.json`](./schemas/tracepack-output.schema.json).
 
 Every JSON payload includes:
 
 - `schemaVersion`: the stable schema version for machine consumers
-- `kind`: either `graph` or `duplicates`
+- `kind`: `graph`, `explain`, or `duplicates`
 
-Graph reports come from `tracepack --json`. Duplicate reports come from
-`tracepack --duplicates --json` and `tracepack --check-duplicates --json`.
+Graph reports come from `tracepack --json`.
+Explain reports come from `tracepack explain <package> --json`.
+Duplicate reports come from `tracepack --duplicates --json` and `tracepack --check-duplicates --json`.
 
 ## Architecture
 
@@ -211,15 +270,13 @@ See [docs/architecture.md](./docs/architecture.md) for the short architectural n
 
 Planned follow-up work includes:
 
-- per-workspace filtering in aggregated workspace repos
-- a dedicated explain-style CLI mode
 - optional CI failure for cycle detection
 - lockfile diffing between revisions
 - package include and exclude filters
 - pnpm backend after npm behavior is solid
 - Yarn backend after npm behavior is solid
 
-## Non-Goals for v0.1.0
+## Non-Goals for v0.1.x
 
 - browser UI
 - interactive web visualization

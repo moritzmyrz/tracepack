@@ -9,6 +9,9 @@ describe("graph resolvers", () => {
       source: "lockfile",
     });
 
+    expect(graph.meta.scope).toEqual({
+      kind: "repo",
+    });
     expect(graph.meta.source).toBe("lockfile");
     expect(graph.roots).toEqual(["."]);
     expect(graph.nodes.map((node) => node.name)).toEqual([
@@ -81,6 +84,33 @@ describe("graph resolvers", () => {
           edge.from === "packages/web" && edge.to === "packages/shared" && edge.type === "prod"
       )
     ).toBe(true);
+  });
+
+  it("scopes workspace repos to a selected workspace root", async () => {
+    const graph = await buildGraph({
+      cwd: fixturePath("workspace-duplicates-lockfile"),
+      source: "lockfile",
+      workspace: "web",
+    });
+
+    expect(graph.meta.scope).toEqual({
+      kind: "workspace",
+      workspace: {
+        id: "packages/web",
+        location: "packages/web",
+        name: "web-app",
+        requested: "web",
+      },
+    });
+    expect(graph.roots).toEqual(["packages/web"]);
+    expect(graph.nodes.map((node) => node.name)).toEqual([
+      "alpha",
+      "shared",
+      "beta",
+      "shared",
+      "shared-ui",
+      "web-app",
+    ]);
   });
 
   it("builds installed-tree graphs through Arborist", async () => {

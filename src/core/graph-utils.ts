@@ -11,6 +11,38 @@ export function buildNodeMap(graph: Pick<GraphLike, "nodes">): Map<string, Trace
   return new Map(graph.nodes.map((node) => [node.id, node]));
 }
 
+export function collectReachableNodeIds(
+  nodes: TracepackNode[],
+  edges: TracepackEdge[],
+  startIds: string[]
+): Set<string> {
+  const outgoing = buildOutgoingEdgeMap({
+    edges,
+  });
+  const nodeMap = buildNodeMap({
+    nodes,
+  });
+  const reachable = new Set<string>();
+  const queue = [...startIds];
+
+  while (queue.length > 0) {
+    const currentId = queue.shift();
+    if (!currentId || reachable.has(currentId) || !nodeMap.has(currentId)) {
+      continue;
+    }
+
+    reachable.add(currentId);
+
+    for (const edge of outgoing.get(currentId) ?? []) {
+      if (!reachable.has(edge.to)) {
+        queue.push(edge.to);
+      }
+    }
+  }
+
+  return reachable;
+}
+
 export function buildOutgoingEdgeMap(
   graph: Pick<GraphLike, "edges">
 ): Map<string, TracepackEdge[]> {

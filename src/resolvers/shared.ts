@@ -64,6 +64,9 @@ export function finalizeResolvedGraph(
       cwd,
       cycleNodeIds: [],
       cycles: [],
+      scope: {
+        kind: "repo",
+      },
       source,
       warnings: graph.warnings,
     },

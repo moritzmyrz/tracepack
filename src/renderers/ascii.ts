@@ -79,19 +79,22 @@ export function toAscii(graph: TracepackGraph, options: RenderOptions = {}): str
 }
 
 function formatHeader(view: TracepackGraphView): string {
+  const scopeSuffix =
+    view.meta.scope.kind === "workspace" ? `, workspace: ${view.meta.scope.workspace.name}` : "";
+
   if (view.meta.reverse) {
-    return `Tracepack reverse view for "${view.meta.reverse}" (${view.meta.source})`;
+    return `Tracepack reverse view for "${view.meta.reverse}" (${view.meta.source}${scopeSuffix})`;
   }
 
   if (view.meta.focus) {
-    return `Tracepack focus view for "${view.meta.focus}" (${view.meta.source})`;
+    return `Tracepack focus view for "${view.meta.focus}" (${view.meta.source}${scopeSuffix})`;
   }
 
   if (view.meta.omittedTypes.length > 0) {
-    return `Tracepack graph (${view.meta.source}, omit: ${view.meta.omittedTypes.join(", ")})`;
+    return `Tracepack graph (${view.meta.source}${scopeSuffix}, omit: ${view.meta.omittedTypes.join(", ")})`;
   }
 
-  return `Tracepack graph (${view.meta.source})`;
+  return `Tracepack graph (${view.meta.source}${scopeSuffix})`;
 }
 
 function formatSelectionSummary(view: TracepackGraphView): string | null {

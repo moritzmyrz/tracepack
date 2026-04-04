@@ -17,12 +17,15 @@ exports[`CLI > prints DOT output 1`] = `
 exports[`CLI > prints JSON output 1`] = `
 "{
   "kind": "graph",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "meta": {
     "cwd": "<cwd>",
     "cycleNodeIds": [],
     "cycles": [],
     "omittedTypes": [],
+    "scope": {
+      "kind": "repo"
+    },
     "source": "lockfile",
     "warnings": []
   },
@@ -97,16 +100,207 @@ exports[`CLI > prints JSON output 1`] = `
 
 exports[`CLI > prints duplicate reports and returns a CI-friendly exit code 1`] = `
 "Duplicate versions
+Scope: whole repo
 
-- shared (2 versions, 2 installs)
-  - 1.0.0 (1 install)
-    - at node_modules/alpha/node_modules/shared
-      parents: alpha@1.0.0
-      via: duplicate-app@1.0.0 [root] > alpha@1.0.0 > shared@1.0.0
-  - 2.0.0 (1 install)
-    - at node_modules/beta/node_modules/shared
-      parents: beta@1.0.0
-      via: duplicate-app@1.0.0 [root] > beta@1.0.0 > shared@2.0.0
+- shared (2 versions, 2 occurrences)
+  - 1.0.0 (1 occurrence)
+    introduced by: duplicate-app@1.0.0 [root]
+    representative path: duplicate-app@1.0.0 [root] --prod:1.0.0--> alpha@1.0.0 --prod:1.0.0--> shared@1.0.0
+  - 2.0.0 (1 occurrence)
+    introduced by: duplicate-app@1.0.0 [root]
+    representative path: duplicate-app@1.0.0 [root] --prod:1.0.0--> beta@1.0.0 --prod:2.0.0--> shared@2.0.0
+"
+`;
+
+exports[`CLI > prints explain JSON output 1`] = `
+"{
+  "duplicate": false,
+  "edgeTypes": [
+    "prod"
+  ],
+  "introducedBy": [
+    {
+      "id": ".",
+      "kind": "root",
+      "location": "",
+      "name": "hoisted-multipath-app",
+      "pathCount": 2,
+      "version": "1.0.0"
+    }
+  ],
+  "kind": "explain",
+  "matches": [
+    {
+      "id": "node_modules/shared",
+      "introducedBy": [
+        {
+          "id": ".",
+          "kind": "root",
+          "location": "",
+          "name": "hoisted-multipath-app",
+          "pathCount": 2,
+          "version": "1.0.0"
+        }
+      ],
+      "kind": "package",
+      "location": "node_modules/shared",
+      "name": "shared",
+      "pathCount": 2,
+      "version": "1.0.0"
+    }
+  ],
+  "meta": {
+    "cwd": "<cwd>",
+    "maxPaths": 20,
+    "scope": {
+      "kind": "repo"
+    },
+    "source": "lockfile",
+    "truncated": false,
+    "warnings": []
+  },
+  "packageName": "shared",
+  "pathCount": 2,
+  "paths": [
+    {
+      "matchId": "node_modules/shared",
+      "rootId": ".",
+      "steps": [
+        {
+          "edgeSpecifier": null,
+          "edgeType": null,
+          "id": ".",
+          "kind": "root",
+          "location": "",
+          "name": "hoisted-multipath-app",
+          "version": "1.0.0"
+        },
+        {
+          "edgeSpecifier": "1.0.0",
+          "edgeType": "prod",
+          "id": "node_modules/alpha",
+          "kind": "package",
+          "location": "node_modules/alpha",
+          "name": "alpha",
+          "version": "1.0.0"
+        },
+        {
+          "edgeSpecifier": "1.0.0",
+          "edgeType": "prod",
+          "id": "node_modules/shared",
+          "kind": "package",
+          "location": "node_modules/shared",
+          "name": "shared",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "matchId": "node_modules/shared",
+      "rootId": ".",
+      "steps": [
+        {
+          "edgeSpecifier": null,
+          "edgeType": null,
+          "id": ".",
+          "kind": "root",
+          "location": "",
+          "name": "hoisted-multipath-app",
+          "version": "1.0.0"
+        },
+        {
+          "edgeSpecifier": "1.0.0",
+          "edgeType": "prod",
+          "id": "node_modules/beta",
+          "kind": "package",
+          "location": "node_modules/beta",
+          "name": "beta",
+          "version": "1.0.0"
+        },
+        {
+          "edgeSpecifier": "1.0.0",
+          "edgeType": "prod",
+          "id": "node_modules/gamma",
+          "kind": "package",
+          "location": "node_modules/gamma",
+          "name": "gamma",
+          "version": "1.0.0"
+        },
+        {
+          "edgeSpecifier": "1.0.0",
+          "edgeType": "prod",
+          "id": "node_modules/shared",
+          "kind": "package",
+          "location": "node_modules/shared",
+          "name": "shared",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 2,
+  "versions": [
+    {
+      "occurrenceCount": 1,
+      "version": "1.0.0"
+    }
+  ]
+}
+"
+`;
+
+exports[`CLI > prints explain reports for simple repos 1`] = `
+"Tracepack explain for "js-tokens" (lockfile)
+Scope: whole repo
+
+Package summary
+- matches: 1
+- versions: 4.0.0 (1)
+- duplicate status: single version
+- dependency edge types: prod
+- reverse paths shown: 1
+
+Introduced by
+- basic-app@1.0.0 [root] (1 path)
+
+Reverse paths
+1. basic-app@1.0.0 [root] --prod:18.3.1--> react@18.3.1 --prod:^1.1.0--> loose-envify@1.4.0 --prod:^4.0.0--> js-tokens@4.0.0
+
+Matches
+- js-tokens@4.0.0 at node_modules/js-tokens (1 path; introduced by basic-app)
+"
+`;
+
+exports[`CLI > prints explain reports when multiple reverse paths exist 1`] = `
+"Tracepack explain for "shared" (lockfile)
+Scope: whole repo
+
+Package summary
+- matches: 1
+- versions: 1.0.0 (1)
+- duplicate status: single version
+- dependency edge types: prod
+- reverse paths shown: 2
+
+Introduced by
+- hoisted-multipath-app@1.0.0 [root] (2 paths)
+
+Reverse paths
+1. hoisted-multipath-app@1.0.0 [root] --prod:1.0.0--> alpha@1.0.0 --prod:1.0.0--> shared@1.0.0
+2. hoisted-multipath-app@1.0.0 [root] --prod:1.0.0--> beta@1.0.0 --prod:1.0.0--> gamma@1.0.0 --prod:1.0.0--> shared@1.0.0
+
+Matches
+- shared@1.0.0 at node_modules/shared (2 paths; introduced by hoisted-multipath-app)
+"
+`;
+
+exports[`CLI > prints helpful errors when a workspace does not exist 1`] = `
+"Tracepack error: Workspace "mobile" was not found. Available workspaces: docs-app (packages/docs), shared-ui (packages/shared), web-app (packages/web).
+"
+`;
+
+exports[`CLI > prints helpful explain errors when a package is missing 1`] = `
+"Tracepack error: No package named "esbuild" was found in the dependency graph.
 "
 `;
 
@@ -135,74 +329,117 @@ Duplicate versions
 "
 `;
 
-exports[`CLI > prints reverse traces with deeper alternative parent chains 1`] = `
-"Tracepack reverse view for "shared" (lockfile)
-matches: 1 | versions: 1.0.0 | paths: 2
-
-hoisted-multipath-app@1.0.0 [root]
-├─ alpha@1.0.0
-│  └─ shared@1.0.0
-└─ beta@1.0.0
-   └─ gamma@1.0.0
-      └─ shared@1.0.0 [seen]
-"
-`;
-
 exports[`CLI > prints stable duplicate JSON reports 1`] = `
 "{
   "kind": "duplicates",
-  "schemaVersion": 1,
   "meta": {
     "cwd": "<cwd>",
-    "pathLimitPerOccurrence": 4,
+    "pathLimitPerVersion": 2,
+    "scope": {
+      "kind": "repo"
+    },
     "source": "lockfile",
     "warnings": []
   },
-  "duplicates": [
+  "packages": [
     {
       "name": "shared",
-      "occurrenceCount": 2,
+      "totalOccurrences": 2,
       "versionCount": 2,
       "versions": [
         {
-          "nodeIds": [
-            "node_modules/alpha/node_modules/shared"
-          ],
-          "occurrences": [
+          "introducedBy": [
             {
-              "location": "node_modules/alpha/node_modules/shared",
-              "nodeId": "node_modules/alpha/node_modules/shared",
-              "parentNodeIds": [
-                "node_modules/alpha"
-              ],
-              "paths": [
-                [
-                  ".",
-                  "node_modules/alpha",
-                  "node_modules/alpha/node_modules/shared"
-                ]
+              "id": ".",
+              "kind": "root",
+              "location": "",
+              "name": "duplicate-app",
+              "pathCount": 1,
+              "version": "1.0.0"
+            }
+          ],
+          "occurrenceCount": 1,
+          "representativePaths": [
+            {
+              "matchId": "node_modules/alpha/node_modules/shared",
+              "rootId": ".",
+              "steps": [
+                {
+                  "edgeSpecifier": null,
+                  "edgeType": null,
+                  "id": ".",
+                  "kind": "root",
+                  "location": "",
+                  "name": "duplicate-app",
+                  "version": "1.0.0"
+                },
+                {
+                  "edgeSpecifier": "1.0.0",
+                  "edgeType": "prod",
+                  "id": "node_modules/alpha",
+                  "kind": "package",
+                  "location": "node_modules/alpha",
+                  "name": "alpha",
+                  "version": "1.0.0"
+                },
+                {
+                  "edgeSpecifier": "1.0.0",
+                  "edgeType": "prod",
+                  "id": "node_modules/alpha/node_modules/shared",
+                  "kind": "package",
+                  "location": "node_modules/alpha/node_modules/shared",
+                  "name": "shared",
+                  "version": "1.0.0"
+                }
               ]
             }
           ],
           "version": "1.0.0"
         },
         {
-          "nodeIds": [
-            "node_modules/beta/node_modules/shared"
-          ],
-          "occurrences": [
+          "introducedBy": [
             {
-              "location": "node_modules/beta/node_modules/shared",
-              "nodeId": "node_modules/beta/node_modules/shared",
-              "parentNodeIds": [
-                "node_modules/beta"
-              ],
-              "paths": [
-                [
-                  ".",
-                  "node_modules/beta",
-                  "node_modules/beta/node_modules/shared"
-                ]
+              "id": ".",
+              "kind": "root",
+              "location": "",
+              "name": "duplicate-app",
+              "pathCount": 1,
+              "version": "1.0.0"
+            }
+          ],
+          "occurrenceCount": 1,
+          "representativePaths": [
+            {
+              "matchId": "node_modules/beta/node_modules/shared",
+              "rootId": ".",
+              "steps": [
+                {
+                  "edgeSpecifier": null,
+                  "edgeType": null,
+                  "id": ".",
+                  "kind": "root",
+                  "location": "",
+                  "name": "duplicate-app",
+                  "version": "1.0.0"
+                },
+                {
+                  "edgeSpecifier": "1.0.0",
+                  "edgeType": "prod",
+                  "id": "node_modules/beta",
+                  "kind": "package",
+                  "location": "node_modules/beta",
+                  "name": "beta",
+                  "version": "1.0.0"
+                },
+                {
+                  "edgeSpecifier": "2.0.0",
+                  "edgeType": "prod",
+                  "id": "node_modules/beta/node_modules/shared",
+                  "kind": "package",
+                  "location": "node_modules/beta/node_modules/shared",
+                  "name": "shared",
+                  "version": "2.0.0"
+                }
               ]
             }
           ],
@@ -210,7 +447,8 @@ exports[`CLI > prints stable duplicate JSON reports 1`] = `
         }
       ]
     }
-  ]
+  ],
+  "schemaVersion": 2
 }
 "
 `;
@@ -222,5 +460,165 @@ basic-app@1.0.0 [root]
 └─ react@18.3.1
    └─ loose-envify@1.4.0
       └─ js-tokens@4.0.0
+"
+`;
+
+exports[`CLI > supports workspace-scoped duplicate reports 1`] = `
+"Duplicate versions
+Scope: workspace web-app (packages/web)
+
+- shared (2 versions, 2 occurrences)
+  - 1.0.0 (1 occurrence)
+    introduced by: web-app@1.0.0 [workspace:packages/web]
+    representative path: web-app@1.0.0 [workspace:packages/web] --prod:file:packages/shared--> shared-ui@1.0.0 [workspace:packages/shared] --prod:1.0.0--> alpha@1.0.0 --prod:1.0.0--> shared@1.0.0
+  - 2.0.0 (1 occurrence)
+    introduced by: web-app@1.0.0 [workspace:packages/web]
+    representative path: web-app@1.0.0 [workspace:packages/web] --prod:1.0.0--> beta@1.0.0 --prod:2.0.0--> shared@2.0.0
+"
+`;
+
+exports[`CLI > supports workspace-scoped explain output 1`] = `
+"Tracepack explain for "shared" (lockfile)
+Scope: workspace web-app (packages/web)
+
+Package summary
+- matches: 2
+- versions: 1.0.0 (1), 2.0.0 (1)
+- duplicate status: multiple versions found
+- dependency edge types: prod
+- reverse paths shown: 2
+
+Introduced by
+- web-app@1.0.0 [workspace:packages/web] (2 paths)
+
+Reverse paths
+1. web-app@1.0.0 [workspace:packages/web] --prod:1.0.0--> beta@1.0.0 --prod:2.0.0--> shared@2.0.0
+2. web-app@1.0.0 [workspace:packages/web] --prod:file:packages/shared--> shared-ui@1.0.0 [workspace:packages/shared] --prod:1.0.0--> alpha@1.0.0 --prod:1.0.0--> shared@1.0.0
+
+Matches
+- shared@1.0.0 at node_modules/alpha/node_modules/shared (1 path; introduced by web-app)
+- shared@2.0.0 at node_modules/beta/node_modules/shared (1 path; introduced by web-app)
+"
+`;
+
+exports[`CLI > supports workspace-scoped graph output 1`] = `
+"{
+  "kind": "graph",
+  "schemaVersion": 2,
+  "meta": {
+    "cwd": "<cwd>",
+    "cycleNodeIds": [],
+    "cycles": [],
+    "omittedTypes": [],
+    "scope": {
+      "kind": "workspace",
+      "workspace": {
+        "id": "packages/web",
+        "location": "packages/web",
+        "name": "web-app",
+        "requested": "web"
+      }
+    },
+    "source": "lockfile",
+    "warnings": []
+  },
+  "roots": [
+    "packages/web"
+  ],
+  "nodes": [
+    {
+      "id": "node_modules/alpha",
+      "kind": "package",
+      "location": "node_modules/alpha",
+      "name": "alpha",
+      "private": false,
+      "source": "lockfile",
+      "specifier": null,
+      "version": "1.0.0"
+    },
+    {
+      "id": "node_modules/alpha/node_modules/shared",
+      "kind": "package",
+      "location": "node_modules/alpha/node_modules/shared",
+      "name": "shared",
+      "private": false,
+      "source": "lockfile",
+      "specifier": null,
+      "version": "1.0.0"
+    },
+    {
+      "id": "node_modules/beta",
+      "kind": "package",
+      "location": "node_modules/beta",
+      "name": "beta",
+      "private": false,
+      "source": "lockfile",
+      "specifier": null,
+      "version": "1.0.0"
+    },
+    {
+      "id": "node_modules/beta/node_modules/shared",
+      "kind": "package",
+      "location": "node_modules/beta/node_modules/shared",
+      "name": "shared",
+      "private": false,
+      "source": "lockfile",
+      "specifier": null,
+      "version": "2.0.0"
+    },
+    {
+      "id": "packages/shared",
+      "kind": "workspace",
+      "location": "packages/shared",
+      "name": "shared-ui",
+      "private": false,
+      "source": "lockfile",
+      "specifier": null,
+      "version": "1.0.0"
+    },
+    {
+      "id": "packages/web",
+      "kind": "workspace",
+      "location": "packages/web",
+      "name": "web-app",
+      "private": false,
+      "source": "lockfile",
+      "specifier": null,
+      "version": "1.0.0"
+    }
+  ],
+  "edges": [
+    {
+      "from": "node_modules/alpha",
+      "specifier": "1.0.0",
+      "to": "node_modules/alpha/node_modules/shared",
+      "type": "prod"
+    },
+    {
+      "from": "node_modules/beta",
+      "specifier": "2.0.0",
+      "to": "node_modules/beta/node_modules/shared",
+      "type": "prod"
+    },
+    {
+      "from": "packages/shared",
+      "specifier": "1.0.0",
+      "to": "node_modules/alpha",
+      "type": "prod"
+    },
+    {
+      "from": "packages/web",
+      "specifier": "1.0.0",
+      "to": "node_modules/beta",
+      "type": "prod"
+    },
+    {
+      "from": "packages/web",
+      "specifier": "file:packages/shared",
+      "to": "packages/shared",
+      "type": "prod"
+    }
+  ]
+}
 "
 `;

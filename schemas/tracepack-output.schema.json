@@ -2,10 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/moritzmyrz/tracepack/blob/main/schemas/tracepack-output.schema.json",
   "title": "Tracepack Output",
-  "description": "Stable JSON schema for Tracepack CLI and library JSON reports.",
+  "description": "Stable JSON schema for Tracepack graph, explain, and duplicate reports.",
   "oneOf": [
     {
       "$ref": "#/$defs/graphReport"
+    },
+    {
+      "$ref": "#/$defs/explainReport"
     },
     {
       "$ref": "#/$defs/duplicateReport"
@@ -15,6 +18,49 @@
     "dependencyType": {
       "type": "string",
       "enum": ["dev", "optional", "peer", "prod"]
+    },
+    "scope": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": {
+              "const": "repo"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "workspace"],
+          "properties": {
+            "kind": {
+              "const": "workspace"
+            },
+            "workspace": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "location", "name", "requested"],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "location": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "requested": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "graphEdge": {
       "type": "object",
@@ -113,6 +159,88 @@
         }
       }
     },
+    "explainStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["edgeSpecifier", "edgeType", "id", "kind", "location", "name", "version"],
+      "properties": {
+        "edgeSpecifier": {
+          "type": ["string", "null"]
+        },
+        "edgeType": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/dependencyType"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["declared", "package", "root", "workspace"]
+        },
+        "location": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "explainPath": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["matchId", "rootId", "steps"],
+      "properties": {
+        "matchId": {
+          "type": "string"
+        },
+        "rootId": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/explainStep"
+          }
+        }
+      }
+    },
+    "rootSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "location", "name", "pathCount", "version"],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["declared", "package", "root", "workspace"]
+        },
+        "location": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pathCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "version": {
+          "type": ["string", "null"]
+        }
+      }
+    },
     "graphReport": {
       "type": "object",
       "additionalProperties": false,
@@ -122,12 +250,20 @@
           "const": "graph"
         },
         "schemaVersion": {
-          "const": 1
+          "const": 2
         },
         "meta": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["cwd", "cycleNodeIds", "cycles", "omittedTypes", "source", "warnings"],
+          "required": [
+            "cwd",
+            "cycleNodeIds",
+            "cycles",
+            "omittedTypes",
+            "scope",
+            "source",
+            "warnings"
+          ],
           "properties": {
             "cwd": {
               "type": "string"
@@ -162,6 +298,9 @@
             },
             "reverse": {
               "type": "string"
+            },
+            "scope": {
+              "$ref": "#/$defs/scope"
             },
             "selectionSummary": {
               "$ref": "#/$defs/selectionSummary"
@@ -201,78 +340,164 @@
         }
       }
     },
-    "duplicateOccurrence": {
+    "explainReport": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["location", "nodeId", "parentNodeIds", "paths"],
+      "required": [
+        "duplicate",
+        "edgeTypes",
+        "introducedBy",
+        "kind",
+        "matches",
+        "meta",
+        "packageName",
+        "pathCount",
+        "paths",
+        "schemaVersion",
+        "versions"
+      ],
       "properties": {
-        "location": {
-          "type": "string"
+        "duplicate": {
+          "type": "boolean"
         },
-        "nodeId": {
-          "type": "string"
-        },
-        "parentNodeIds": {
+        "edgeTypes": {
           "type": "array",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/dependencyType"
           }
+        },
+        "introducedBy": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rootSummary"
+          }
+        },
+        "kind": {
+          "const": "explain"
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "introducedBy", "kind", "location", "name", "pathCount", "version"],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "introducedBy": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/rootSummary"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["declared", "package", "root", "workspace"]
+              },
+              "location": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "pathCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "version": {
+                "type": ["string", "null"]
+              }
+            }
+          }
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cwd", "maxPaths", "scope", "source", "truncated", "warnings"],
+          "properties": {
+            "cwd": {
+              "type": "string"
+            },
+            "maxPaths": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "scope": {
+              "$ref": "#/$defs/scope"
+            },
+            "source": {
+              "type": "string",
+              "enum": ["installed", "lockfile", "manifest"]
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "packageName": {
+          "type": "string"
+        },
+        "pathCount": {
+          "type": "integer",
+          "minimum": 0
         },
         "paths": {
           "type": "array",
           "items": {
-            "type": "array",
-            "items": {
-              "type": "string"
+            "$ref": "#/$defs/explainPath"
+          }
+        },
+        "schemaVersion": {
+          "const": 2
+        },
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["occurrenceCount", "version"],
+            "properties": {
+              "occurrenceCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "version": {
+                "type": ["string", "null"]
+              }
             }
           }
-        }
-      }
-    },
-    "duplicateVersion": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["nodeIds", "occurrences", "version"],
-      "properties": {
-        "nodeIds": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "occurrences": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/duplicateOccurrence"
-          }
-        },
-        "version": {
-          "type": "string"
         }
       }
     },
     "duplicateReport": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "schemaVersion", "meta", "duplicates"],
+      "required": ["kind", "meta", "packages", "schemaVersion"],
       "properties": {
         "kind": {
           "const": "duplicates"
         },
-        "schemaVersion": {
-          "const": 1
-        },
         "meta": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["cwd", "pathLimitPerOccurrence", "source", "warnings"],
+          "required": ["cwd", "pathLimitPerVersion", "scope", "source", "warnings"],
           "properties": {
             "cwd": {
               "type": "string"
             },
-            "pathLimitPerOccurrence": {
+            "pathLimitPerVersion": {
               "type": "integer",
-              "minimum": 0
+              "minimum": 1
+            },
+            "scope": {
+              "$ref": "#/$defs/scope"
             },
             "source": {
               "type": "string",
@@ -286,17 +511,17 @@
             }
           }
         },
-        "duplicates": {
+        "packages": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["name", "occurrenceCount", "versionCount", "versions"],
+            "required": ["name", "totalOccurrences", "versionCount", "versions"],
             "properties": {
               "name": {
                 "type": "string"
               },
-              "occurrenceCount": {
+              "totalOccurrences": {
                 "type": "integer",
                 "minimum": 0
               },
@@ -307,11 +532,37 @@
               "versions": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/$defs/duplicateVersion"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["introducedBy", "occurrenceCount", "representativePaths", "version"],
+                  "properties": {
+                    "introducedBy": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/rootSummary"
+                      }
+                    },
+                    "occurrenceCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "representativePaths": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/explainPath"
+                      }
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
           }
+        },
+        "schemaVersion": {
+          "const": 2
         }
       }
     }

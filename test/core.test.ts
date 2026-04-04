@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TracepackGraph } from "../src/core/types.js";
-import { findDuplicates, findReversePaths, toJson } from "../src/index.js";
+import { explainPackage, findDuplicates, findReversePaths, toJson } from "../src/index.js";
 
 function createSyntheticGraph(): TracepackGraph {
   return {
@@ -24,6 +24,9 @@ function createSyntheticGraph(): TracepackGraph {
       cwd: "/tmp/tracepack",
       cycleNodeIds: [],
       cycles: [],
+      scope: {
+        kind: "repo",
+      },
       source: "lockfile",
       warnings: [],
     },
@@ -162,6 +165,9 @@ describe("core investigation helpers", () => {
         cwd: "/tmp/tracepack",
         cycleNodeIds: [],
         cycles: [],
+        scope: {
+          kind: "repo",
+        },
         source: "lockfile",
         warnings: [],
       },
@@ -245,6 +251,9 @@ describe("core investigation helpers", () => {
         cwd: "/tmp/tracepack",
         cycleNodeIds: [],
         cycles: [],
+        scope: {
+          kind: "repo",
+        },
         source: "lockfile",
         warnings: [],
       },
@@ -285,8 +294,47 @@ describe("core investigation helpers", () => {
 
     const payload = JSON.parse(toJson(graph));
 
-    expect(payload.schemaVersion).toBe(1);
+    expect(payload.schemaVersion).toBe(2);
     expect(payload.meta.cycleNodeIds).toEqual(["node_modules/a", "node_modules/b"]);
     expect(payload.meta.cycles).toEqual([["node_modules/a", "node_modules/b"]]);
+  });
+
+  it("builds explain reports with duplicate and path summaries", () => {
+    const report = explainPackage(createSyntheticGraph(), "shared", {
+      maxPaths: 5,
+    });
+
+    expect(report).toMatchObject({
+      duplicate: true,
+      edgeTypes: ["prod"],
+      introducedBy: [
+        {
+          name: "demo-app",
+          pathCount: 2,
+        },
+      ],
+      kind: "explain",
+      meta: {
+        maxPaths: 5,
+        scope: {
+          kind: "repo",
+        },
+        source: "lockfile",
+        truncated: false,
+      },
+      packageName: "shared",
+      pathCount: 2,
+      schemaVersion: 2,
+      versions: [
+        {
+          occurrenceCount: 1,
+          version: "1.0.0",
+        },
+        {
+          occurrenceCount: 1,
+          version: "2.0.0",
+        },
+      ],
+    });
   });
 });

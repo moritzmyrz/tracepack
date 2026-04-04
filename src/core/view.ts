@@ -1,7 +1,12 @@
 import { TracepackError } from "../utils/errors.js";
 import { uniqueSorted } from "../utils/sort.js";
 import { detectCycles } from "./cycles.js";
-import { buildNodeMap, buildOutgoingEdgeMap, sortGraph } from "./graph-utils.js";
+import {
+  buildNodeMap,
+  buildOutgoingEdgeMap,
+  collectReachableNodeIds,
+  sortGraph,
+} from "./graph-utils.js";
 import { findReversePaths } from "./reverse-paths.js";
 import type {
   DependencyType,
@@ -215,38 +220,6 @@ function applyMaxDepth(graph: GraphSubset, maxDepth: number): GraphSubset {
   };
 }
 
-function collectReachableNodeIds(
-  nodes: TracepackNode[],
-  edges: TracepackEdge[],
-  startIds: string[]
-): Set<string> {
-  const outgoing = buildOutgoingEdgeMap({
-    edges,
-  });
-  const nodeMap = buildNodeMap({
-    nodes,
-  });
-  const reachable = new Set<string>();
-  const queue = [...startIds];
-
-  while (queue.length > 0) {
-    const currentId = queue.shift();
-    if (!currentId || reachable.has(currentId) || !nodeMap.has(currentId)) {
-      continue;
-    }
-
-    reachable.add(currentId);
-
-    for (const edge of outgoing.get(currentId) ?? []) {
-      if (!reachable.has(edge.to)) {
-        queue.push(edge.to);
-      }
-    }
-  }
-
-  return reachable;
-}
-
 function summarizeMatches(
   graph: TracepackGraph,
   filteredGraph: GraphSubset,
@@ -283,6 +256,13 @@ function createMissingPackageError(
     return new TracepackError(
       "TRACEPACK_FILTERED_OUT",
       `Package "${packageName}" exists in the dependency graph, but every matching node was omitted by --omit ${omittedTypes.join(", ")}.`
+    );
+  }
+
+  if (graph.meta.scope.kind === "workspace") {
+    return new TracepackError(
+      "TRACEPACK_NOT_FOUND",
+      `No package named "${packageName}" was found in workspace "${graph.meta.scope.workspace.name}" (${graph.meta.scope.workspace.location}).`
     );
   }
 

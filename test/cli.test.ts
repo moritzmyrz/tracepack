@@ -43,11 +43,61 @@ describe("CLI", () => {
     expect(normalizeFixtureOutput(memory.readStdout(), cwd)).toMatchSnapshot();
   });
 
-  it("prints reverse traces with deeper alternative parent chains", async () => {
+  it("prints explain reports for simple repos", async () => {
+    const cwd = fixturePath("lockfile-basic");
+    const memory = createMemoryRuntime(cwd);
+
+    const exitCode = await runCli(["explain", "js-tokens"], memory.runtime);
+
+    expect(exitCode).toBe(0);
+    expect(normalizeFixtureOutput(memory.readStdout(), cwd)).toMatchSnapshot();
+  });
+
+  it("prints explain reports when multiple reverse paths exist", async () => {
     const cwd = fixturePath("lockfile-hoisted-multipath");
     const memory = createMemoryRuntime(cwd);
 
-    const exitCode = await runCli(["--reverse", "shared"], memory.runtime);
+    const exitCode = await runCli(["explain", "shared"], memory.runtime);
+
+    expect(exitCode).toBe(0);
+    expect(normalizeFixtureOutput(memory.readStdout(), cwd)).toMatchSnapshot();
+  });
+
+  it("prints explain JSON output", async () => {
+    const cwd = fixturePath("lockfile-hoisted-multipath");
+    const memory = createMemoryRuntime(cwd);
+
+    const exitCode = await runCli(["explain", "shared", "--json"], memory.runtime);
+
+    expect(exitCode).toBe(0);
+    expect(normalizeFixtureOutput(memory.readStdout(), cwd)).toMatchSnapshot();
+  });
+
+  it("prints helpful explain errors when a package is missing", async () => {
+    const cwd = fixturePath("lockfile-basic");
+    const memory = createMemoryRuntime(cwd);
+
+    const exitCode = await runCli(["explain", "esbuild"], memory.runtime);
+
+    expect(exitCode).toBe(1);
+    expect(normalizeFixtureOutput(memory.readStderr(), cwd)).toMatchSnapshot();
+  });
+
+  it("supports workspace-scoped explain output", async () => {
+    const cwd = fixturePath("workspace-duplicates-lockfile");
+    const memory = createMemoryRuntime(cwd);
+
+    const exitCode = await runCli(["explain", "shared", "--workspace", "web"], memory.runtime);
+
+    expect(exitCode).toBe(0);
+    expect(normalizeFixtureOutput(memory.readStdout(), cwd)).toMatchSnapshot();
+  });
+
+  it("supports workspace-scoped graph output", async () => {
+    const cwd = fixturePath("workspace-duplicates-lockfile");
+    const memory = createMemoryRuntime(cwd);
+
+    const exitCode = await runCli(["--workspace", "web", "--json"], memory.runtime);
 
     expect(exitCode).toBe(0);
     expect(normalizeFixtureOutput(memory.readStdout(), cwd)).toMatchSnapshot();
@@ -71,6 +121,26 @@ describe("CLI", () => {
 
     expect(exitCode).toBe(0);
     expect(normalizeFixtureOutput(memory.readStdout(), cwd)).toMatchSnapshot();
+  });
+
+  it("supports workspace-scoped duplicate reports", async () => {
+    const cwd = fixturePath("workspace-duplicates-lockfile");
+    const memory = createMemoryRuntime(cwd);
+
+    const exitCode = await runCli(["--duplicates", "--workspace", "web"], memory.runtime);
+
+    expect(exitCode).toBe(0);
+    expect(normalizeFixtureOutput(memory.readStdout(), cwd)).toMatchSnapshot();
+  });
+
+  it("prints helpful errors when a workspace does not exist", async () => {
+    const cwd = fixturePath("workspace-duplicates-lockfile");
+    const memory = createMemoryRuntime(cwd);
+
+    const exitCode = await runCli(["--workspace", "mobile", "--json"], memory.runtime);
+
+    expect(exitCode).toBe(1);
+    expect(normalizeFixtureOutput(memory.readStderr(), cwd)).toMatchSnapshot();
   });
 
   it("prints helpful not-found-style errors when a package is omitted by filters", async () => {

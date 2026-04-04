@@ -1,12 +1,8 @@
-import type {
-  DuplicateGroup,
-  RenderOptions,
-  TracepackGraph,
-  TracepackGraphView,
-} from "../core/types.js";
+import { TRACEPACK_REPORT_SCHEMA_VERSION } from "../core/report-schema.js";
+import type { RenderOptions, TracepackGraph, TracepackGraphView } from "../core/types.js";
 import { createGraphView } from "../core/view.js";
 
-export const TRACEPACK_JSON_SCHEMA_VERSION = 1;
+export const TRACEPACK_JSON_SCHEMA_VERSION = TRACEPACK_REPORT_SCHEMA_VERSION;
 
 export function toJson(graph: TracepackGraph, options: RenderOptions = {}): string {
   const view = createGraphView(graph, options);
@@ -25,6 +21,20 @@ export function createGraphJsonReport(view: TracepackGraphView) {
       focus: view.meta.focus,
       omittedTypes: [...view.meta.omittedTypes],
       reverse: view.meta.reverse,
+      scope:
+        view.meta.scope.kind === "workspace"
+          ? {
+              kind: "workspace" as const,
+              workspace: {
+                id: view.meta.scope.workspace.id,
+                location: view.meta.scope.workspace.location,
+                name: view.meta.scope.workspace.name,
+                requested: view.meta.scope.workspace.requested,
+              },
+            }
+          : {
+              kind: "repo" as const,
+            },
       selectionSummary: view.meta.selectionSummary
         ? {
             matchCount: view.meta.selectionSummary.matchCount,
@@ -59,38 +69,6 @@ export function createGraphJsonReport(view: TracepackGraphView) {
       specifier: edge.specifier,
       to: edge.to,
       type: edge.type,
-    })),
-  };
-}
-
-export function createDuplicateJsonReport(
-  graph: TracepackGraph,
-  duplicates: DuplicateGroup[],
-  pathLimitPerOccurrence: number
-) {
-  return {
-    kind: "duplicates" as const,
-    schemaVersion: TRACEPACK_JSON_SCHEMA_VERSION,
-    meta: {
-      cwd: graph.meta.cwd,
-      pathLimitPerOccurrence,
-      source: graph.meta.source,
-      warnings: [...graph.meta.warnings],
-    },
-    duplicates: duplicates.map((duplicate) => ({
-      name: duplicate.name,
-      occurrenceCount: duplicate.occurrenceCount,
-      versionCount: duplicate.versionCount,
-      versions: duplicate.versions.map((version) => ({
-        nodeIds: [...version.nodeIds],
-        occurrences: version.occurrences.map((occurrence) => ({
-          location: occurrence.location,
-          nodeId: occurrence.nodeId,
-          parentNodeIds: [...occurrence.parentNodeIds],
-          paths: occurrence.paths.map((path) => [...path]),
-        })),
-        version: version.version,
-      })),
     })),
   };
 }

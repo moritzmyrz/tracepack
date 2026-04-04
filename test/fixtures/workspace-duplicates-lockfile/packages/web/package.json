@@ -1,0 +1,8 @@
+{
+  "name": "web-app",
+  "version": "1.0.0",
+  "dependencies": {
+    "beta": "1.0.0",
+    "shared-ui": "file:../shared"
+  }
+}

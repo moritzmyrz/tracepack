@@ -16,6 +16,42 @@ exports[`renderers > renders Graphviz DOT output for reverse views 1`] = `
 }"
 `;
 
+exports[`renderers > renders duplicate reports with workspace-aware diagnostics 1`] = `
+"Duplicate versions
+Scope: workspace web-app (packages/web)
+
+- shared (2 versions, 2 occurrences)
+  - 1.0.0 (1 occurrence)
+    introduced by: web-app@1.0.0 [workspace:packages/web]
+    representative path: web-app@1.0.0 [workspace:packages/web] --prod:file:packages/shared--> shared-ui@1.0.0 [workspace:packages/shared] --prod:1.0.0--> alpha@1.0.0 --prod:1.0.0--> shared@1.0.0
+  - 2.0.0 (1 occurrence)
+    introduced by: web-app@1.0.0 [workspace:packages/web]
+    representative path: web-app@1.0.0 [workspace:packages/web] --prod:1.0.0--> beta@1.0.0 --prod:2.0.0--> shared@2.0.0"
+`;
+
+exports[`renderers > renders explain reports as readable investigation summaries 1`] = `
+"Tracepack explain for "shared" (lockfile)
+Scope: workspace web-app (packages/web)
+
+Package summary
+- matches: 2
+- versions: 1.0.0 (1), 2.0.0 (1)
+- duplicate status: multiple versions found
+- dependency edge types: prod
+- reverse paths shown: 2
+
+Introduced by
+- web-app@1.0.0 [workspace:packages/web] (2 paths)
+
+Reverse paths
+1. web-app@1.0.0 [workspace:packages/web] --prod:1.0.0--> beta@1.0.0 --prod:2.0.0--> shared@2.0.0
+2. web-app@1.0.0 [workspace:packages/web] --prod:file:packages/shared--> shared-ui@1.0.0 [workspace:packages/shared] --prod:1.0.0--> alpha@1.0.0 --prod:1.0.0--> shared@1.0.0
+
+Matches
+- shared@1.0.0 at node_modules/alpha/node_modules/shared (1 path; introduced by web-app)
+- shared@2.0.0 at node_modules/beta/node_modules/shared (1 path; introduced by web-app)"
+`;
+
 exports[`renderers > renders readable ASCII output with duplicate summaries 1`] = `
 "Tracepack graph (lockfile)
 
@@ -44,13 +80,16 @@ hoisted-multipath-app@1.0.0 [root]
 exports[`renderers > renders stable JSON views for focused output 1`] = `
 "{
   "kind": "graph",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "meta": {
     "cwd": "<cwd>",
     "cycleNodeIds": [],
     "cycles": [],
     "focus": "react",
     "omittedTypes": [],
+    "scope": {
+      "kind": "repo"
+    },
     "selectionSummary": {
       "matchCount": 1,
       "matchedNodeIds": [

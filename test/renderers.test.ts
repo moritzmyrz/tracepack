@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { buildGraph, toAscii, toDot, toJson } from "../src/index.js";
+import {
+  buildGraph,
+  createDuplicateReport,
+  explainPackage,
+  formatDuplicateReport,
+  formatExplainReport,
+  toAscii,
+  toDot,
+  toJson,
+} from "../src/index.js";
 import { fixturePath, normalizeFixtureOutput } from "./helpers.js";
 
 describe("renderers", () => {
@@ -21,6 +30,32 @@ describe("renderers", () => {
     });
 
     expect(normalizeFixtureOutput(toAscii(graph, { reverse: "shared" }), cwd)).toMatchSnapshot();
+  });
+
+  it("renders explain reports as readable investigation summaries", async () => {
+    const cwd = fixturePath("workspace-duplicates-lockfile");
+    const graph = await buildGraph({
+      cwd,
+      source: "lockfile",
+      workspace: "web",
+    });
+
+    expect(
+      normalizeFixtureOutput(formatExplainReport(explainPackage(graph, "shared")), cwd)
+    ).toMatchSnapshot();
+  });
+
+  it("renders duplicate reports with workspace-aware diagnostics", async () => {
+    const cwd = fixturePath("workspace-duplicates-lockfile");
+    const graph = await buildGraph({
+      cwd,
+      source: "lockfile",
+      workspace: "web",
+    });
+
+    expect(
+      normalizeFixtureOutput(formatDuplicateReport(createDuplicateReport(graph)), cwd)
+    ).toMatchSnapshot();
   });
 
   it("renders stable JSON views for focused output", async () => {
